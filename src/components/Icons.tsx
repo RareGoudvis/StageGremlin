@@ -83,5 +83,6 @@ export const Plus = ({ size = 16 }: P) => <Stroke size={size} width={2.4}><path 
 export const Close = ({ size = 14 }: P) => <Stroke size={size} width={2.4}><path d="M18 6L6 18M6 6l12 12" /></Stroke>;
 export const UndoIcon = ({ size = 16 }: P) => <Stroke size={size}><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 0 1 0 12h-3" /></Stroke>;
 export const RedoIcon = ({ size = 16 }: P) => <Stroke size={size}><path d="M15 14l5-5-5-5" /><path d="M20 9H10a6 6 0 0 0 0 12h3" /></Stroke>;
+export const Expand = ({ size = 16 }: P) => <Stroke size={size}><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></Stroke>;
 export const Caret = ({ size = 14 }: P) => <Stroke size={size}><path d="M6 9l6 6 6-6" /></Stroke>;
 export const Upload = ({ size = 32 }: P) => <Stroke size={size} width={1.8}><path d="M12 16V4M7 9l5-5 5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></Stroke>;

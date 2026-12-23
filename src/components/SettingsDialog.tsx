@@ -95,7 +95,7 @@ export function SettingsDialog() {
             ),
           )}
         </nav>
-        <main className="scroll" style={{ flex: 1, minWidth: 0, padding: "28px 40px 40px" }}>
+        <main className="scroll set-page" style={{ flex: 1, minWidth: 0, padding: "28px 40px 40px" }}>
           <div style={{ maxWidth: 860, display: "flex", flexDirection: "column", gap: 18 }}>
             {mode === "run" && (page === "levels" || page === "background") ? (
               <>

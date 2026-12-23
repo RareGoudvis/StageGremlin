@@ -37,13 +37,17 @@ export function SoundTab({ cue, pad, set, settings }: { cue: Cue; pad?: Pad; set
         </Row>
         {eqPreset && eqPreset.name !== "Flat" && <span style={{ fontSize: 12, color: "var(--mute)" }}>{eqPresetTip(t, eqPreset.name, eqPreset.tip)}</span>}
         <Row label={t("b.compressor")}>
-          <button className="b chip" aria-pressed={cue.comp.on} onClick={() => set({ comp: { ...cue.comp, on: !cue.comp.on } })}>{cue.comp.on ? t("sched.on") : t("sched.off")}</button>
-          <Chips label={t("b.sound.compPreset")} value={cue.comp.on ? compPreset : null}
+          {/* One control, like High-pass above: Off or a preset. "Custom" only when the cue editor made its own setting. */}
+          <Chips<string> label={t("b.sound.compPreset")} value={cue.comp.on ? compPreset ?? "custom" : "off"}
             onChange={(name) => {
               const p = COMP_PRESETS.find((x) => x.name === name);
-              if (p) set({ comp: { on: true, ...p.comp } });
+              set({ comp: p ? { on: true, ...p.comp } : { ...cue.comp, on: name !== "off" } });
             }}
-            options={COMP_PRESETS.map((p) => ({ value: p.name as string | null, label: compPresetName(t, p.name), title: `${p.comp.thresholdDb} dB, ${p.comp.ratio}:1` }))} />
+            options={[
+              { value: "off", label: t("sched.off") },
+              ...COMP_PRESETS.map((p) => ({ value: p.name as string, label: compPresetName(t, p.name), title: `${p.comp.thresholdDb} dB, ${p.comp.ratio}:1` })),
+              ...(compPreset ? [] : [{ value: "custom", label: t("b.sound.customShort"), title: t("b.sound.custom") }]),
+            ]} />
         </Row>
       </Group>
       <Group title={t("b.sound.placement")}>

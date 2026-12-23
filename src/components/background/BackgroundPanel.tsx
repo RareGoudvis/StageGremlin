@@ -9,6 +9,7 @@ import { requestModeByClick } from "../../lib/modeSwitch";
 import { bg, bgDo, DEFAULT_CONFIG, SOURCES, useBackground, useEnabledSources, type BgConfig, type BgSource } from "./useBackground";
 import { readShowBackground, saveBackgroundToShow } from "./showSync";
 import { useDoc } from "../../store";
+import { Card } from "../settings/common";
 
 /** The top-bar pill in Build / Preflight: what the background music is doing, with play/pause.
  *  Only there once a player is open: otherwise the "4 Background" tab already says it all.
@@ -104,8 +105,7 @@ export function BackgroundSettings() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <span className="k">{t("s.bgset.source")}</span>
+        <Card title={t("s.bgset.source")} note={t("s.bgset.sourceNote")}>
           <div className="chips">
             {sources.map((s) => (
               <button key={s.id} className="b chip" aria-pressed={st?.source === s.id} onClick={() => openSource(s.id)}>
@@ -131,11 +131,10 @@ export function BackgroundSettings() {
           {(st?.error ?? err) && (
             <span style={{ fontSize: 12.5, padding: "6px 8px", borderRadius: 6, background: "var(--redbg)", color: "var(--redtx)" }}>{st?.error ?? err}</span>
           )}
-        </section>
+        </Card>
 
         {config && (
-          <section style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <span className="k">{t("s.bgset.ducking")}</span>
+          <Card title={t("s.bgset.ducking")}>
             <Num label={t("s.bgset.duckLevel")} unit="dB" value={config.duckDb} min={-60} max={0} step={1} onChange={(v) => save({ ...config, duckDb: v })} />
             <Num label={t("s.bgset.duckTime")} unit="s" value={config.duckTime} min={0} max={10} step={0.1} onChange={(v) => save({ ...config, duckTime: v })} />
             <Num label={t("s.bgset.restoreTime")} unit="s" value={config.restoreTime} min={0} max={15} step={0.1} onChange={(v) => save({ ...config, restoreTime: v })} />
@@ -144,13 +143,15 @@ export function BackgroundSettings() {
               <input type="checkbox" checked={config.autoDuck} onChange={(e) => save({ ...config, autoDuck: e.target.checked })} />
               {t("s.bgset.autoDuck")}
             </label>
-
-            <span className="k">{t("s.bgset.offsets")}</span>
+          </Card>
+        )}
+        {config && (
+          <Card title={t("s.bgset.offsets")}>
             {sources.map((s) => (
               <Num key={s.id} label={s.label} unit="dB" value={config.offsets[s.id]} min={-24} max={0} step={0.5}
                 onChange={(v) => save({ ...config, offsets: { ...config.offsets, [s.id]: v } })} />
             ))}
-          </section>
+          </Card>
         )}
     </div>
   );

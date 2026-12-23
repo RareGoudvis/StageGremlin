@@ -49,7 +49,7 @@ export const en = {
   "r.big.leave": "Ctrl+B leaves Big mode",
   // Preflight view
   "r.pre.checks": "Preflight checks", "r.pre.status": "Status",
-  "r.pre.intro": "The app checks what it can by itself; tick the rest yourself. Nothing here blocks you, but it's better to see a problem now than during the show.",
+  "r.pre.intro": "The app checks what it can by itself; tick the rest yourself. Only a cue file that is missing or can't be read blocks Run; the rest is a reminder. Better to see a problem now than during the show.",
   "r.pre.runHint": "Run switches to black, locks editing and turns Space into GO. Leave it with Ctrl+1 pressed twice, or hold Build for a second.",
   "r.pre.locate": "Locate…", "r.pre.soundSettings": "Open Windows sound settings", "r.pre.checkAgain": "Check again", "r.pre.saveNow": "Save now",
   "r.cal.failed": "Tone failed: {e}", "r.cal.title": "Calibrate the desk",
@@ -166,7 +166,7 @@ export const nl: Partial<Record<keyof typeof en, string>> = {
   "r.reh.adopted": "De repetitietijden zijn nu het plan", "r.reh.adopt": "Gemeten tijden als plan gebruiken", "r.reh.forget": "Plan vergeten",
   "r.big.leave": "Ctrl+B verlaat de grote modus",
   "r.pre.checks": "Controles voor de show", "r.pre.status": "Status",
-  "r.pre.intro": "De app controleert wat ze zelf kan; vink de rest zelf aan. Niets hier houdt je tegen, maar je ziet een probleem beter nu dan tijdens de show.",
+  "r.pre.intro": "De app controleert wat ze zelf kan; vink de rest zelf aan. Alleen een cuebestand dat ontbreekt of niet te lezen is, houdt SHOW tegen; de rest is een geheugensteun. Je ziet een probleem beter nu dan tijdens de show.",
   "r.pre.runHint": "SHOW wordt zwart, vergrendelt het bewerken en maakt van Spatie GO. Verlaten: Ctrl+1 twee keer, of hou Bouwen een seconde ingedrukt.",
   "r.pre.locate": "Zoeken…", "r.pre.soundSettings": "Geluidsinstellingen van Windows openen", "r.pre.checkAgain": "Opnieuw controleren", "r.pre.saveNow": "Nu bewaren",
   "r.cal.failed": "Testtoon mislukt: {e}", "r.cal.title": "De mengtafel afregelen",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideStopKey, sameDevice } from "./decisions";
+import { decideStopKey, escLeavesFullScreen, sameDevice } from "./decisions";
 
 describe("emergency keys (review #5)", () => {
   it("Esc with nothing open = Stop all; again within 500 ms = Panic", () => {
@@ -36,6 +36,21 @@ describe("emergency keys (review #5)", () => {
     expect(p.action).toBe("panic");
     const next = decideStopKey({ now: 1500, lastPress: p.lastPress, overlayOpen: false, isEscape: true });
     expect(next.action).toBe("stopAll");
+  });
+});
+
+describe("Esc and full screen", () => {
+  const idle = { dumbo: false, run: false, sounding: false, sinceLastEsc: Infinity, busy: false };
+  it("leaves when Esc has nothing else to do", () => {
+    expect(escLeavesFullScreen(idle)).toBe(true);
+    expect(escLeavesFullScreen({ ...idle, run: true })).toBe(true);
+    expect(escLeavesFullScreen({ ...idle, sounding: true })).toBe(true); // a preview or tone in Build
+  });
+  it("stays when Esc closes something, stops sound in Run, or may be a Panic", () => {
+    expect(escLeavesFullScreen({ ...idle, busy: true })).toBe(false);
+    expect(escLeavesFullScreen({ ...idle, run: true, sounding: true })).toBe(false);
+    expect(escLeavesFullScreen({ ...idle, run: true, sinceLastEsc: 300 })).toBe(false);
+    expect(escLeavesFullScreen({ ...idle, run: true, dumbo: true })).toBe(false);
   });
 });
 

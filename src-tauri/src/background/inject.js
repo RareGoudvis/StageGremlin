@@ -239,6 +239,18 @@
       }
       setTimeout(report, 300);
     },
+    // After the app reopened a player that died (rescue.rs): carry on. Spotify remembers the song, so
+    // its own play button continues it; nothing there yet = start the playlist on the page.
+    resume: function () {
+      if (isPlaying()) return;
+      if (location.hostname.indexOf("spotify.com") >= 0) {
+        // On another device already (the box): leave that alone.
+        if (remoteDevice()) return;
+        var b = document.querySelector('[data-testid="control-button-playpause"]');
+        if (b && !b.disabled && /play|afspelen/i.test(b.getAttribute("aria-label") || "")) { b.click(); setTimeout(report, 300); return; }
+      }
+      window.__cueplayBg.startList();
+    },
     pause: function () {
       // Spotify playing on another device (the box): its own pause button pauses THERE; the page's
       // media handlers only know this window.

@@ -84,7 +84,7 @@ body { background: #000; overflow: hidden; }
 .chips { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--p2); flex-wrap: wrap; max-width: 100%; }
 .chips > .chip { background: transparent; height: 28px; border-radius: 7px; color: var(--dim); }
 .chips > .chip:hover { color: var(--text); }
-.chips > .chip[aria-pressed="true"] { background: var(--hl); color: var(--bg); }
+.chips > .chip:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--hl); color: var(--bg); }
 .chips-fill { display: flex; width: 100%; flex-wrap: nowrap; }
 .chips-fill > .chip { flex: 1 1 0; min-width: 0; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
 
@@ -108,6 +108,16 @@ input[type=checkbox] { accent-color: var(--acc); width: 18px; height: 18px; marg
 .set-nav:hover { background: var(--p3); filter: none; }
 .th-light .set-nav:hover { filter: none; }
 .set-nav[aria-selected="true"] { background: var(--p1); border-color: var(--line); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+
+/* A titled block in the inspector: a line above each, except directly under the tabs. */
+.group { padding-top: 12px; border-top: 1px solid var(--line); }
+.group:first-child { padding-top: 0; border-top: 0; }
+
+/* Output and calibration blocks: compact beside the Preflight list; in Settings they look like the
+   other cards there (components/settings/common.tsx, Card). */
+.audio-card { padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--p1); display: flex; flex-direction: column; gap: 8px; }
+.set-page .audio-card { padding: 18px 22px; border-radius: 14px; gap: 10px; }
+.set-page .audio-card > .k { font-size: 16px; font-stretch: 100%; letter-spacing: 0; text-transform: none; color: var(--text); }
 
 /* small tags in cue rows */
 .tag { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; padding: 2px 6px; border-radius: 5px; white-space: nowrap; background: var(--p3); color: var(--dim); }
@@ -142,25 +152,26 @@ input[type=checkbox] { accent-color: var(--acc); width: 18px; height: 18px; marg
   .print-sheet td { padding: 3pt 4pt 3pt 0; }
 }
 
-/* ---- Top bar: fold up step by step when the window is narrow ----
-   The header is a size container, so these follow its own width (and the UI-size setting).
+/* ---- Top bar: fold up step by step when its contents don't fit ----
+   useTopBarFold.ts measures the bar and turns on steps 1, 2, 3… until everything fits, whatever is
+   in it (song title, AUDAC button) and whatever the UI size.
    Order: least needed first. Everything hidden keeps its meaning in a tooltip or an icon.
    (!important: some of these elements set display inline, which would otherwise win.) */
-.topbar { container-type: inline-size; container-name: topbar; }
-@container topbar (max-width: 1650px) {
-  .tb-logo-text, .tb-settings-label { display: none !important; }
-}
-@container topbar (max-width: 1450px) {
-  .tb-clock, .tb-mode-num { display: none !important; }
-  .tb-file { max-width: 200px !important; }
-}
-@container topbar (max-width: 1350px) {
-  .tb-output-name, .tb-bg-label, .tb-master-label { display: none !important; }
-  .topbar { gap: 10px !important; }
-}
-@container topbar (max-width: 1250px) {
-  .tb-mode-label-bg { display: none !important; }
-}
+.topbar > * { flex-shrink: 0; } /* fold, never squash */
+.topbar svg { flex: none; }
+.topbar[data-fold~="1"] :is(.tb-logo-text, .tb-settings-label) { display: none !important; }
+.topbar[data-fold~="2"] :is(.tb-clock, .tb-mode-num) { display: none !important; }
+.topbar[data-fold~="3"] .tb-file { max-width: 200px !important; }
+.topbar[data-fold~="4"] :is(.tb-bg-label, .tb-master-label) { display: none !important; }
+.topbar[data-fold~="5"] .tb-output-name { display: none !important; }
+.topbar[data-fold~="6"] .tb-mode-label-bg { display: none !important; }
+.topbar[data-fold~="7"] { gap: 8px !important; --meter-w: 80px; }
+.topbar[data-fold~="8"] .tb-file { max-width: 150px !important; }
+.topbar[data-fold~="8"] nav button { padding: 0 9px !important; }
+/* Last resort (a small window at the largest UI size): the numbers go, the bars stay. */
+.topbar[data-fold~="9"] :is(.tb-meter-text, .tb-master-text, .tb-full) { display: none !important; }
+.topbar[data-fold~="9"] .tb-file { max-width: 115px !important; }
+.topbar[data-fold~="9"] nav button { padding: 0 5px !important; }
 
 /* Run: dialogs open inside an area of the show screen (see RunDialogHost.tsx), not over GO/STOP/PANIC. */
 .run-host { position: absolute; inset: 0; pointer-events: none; }

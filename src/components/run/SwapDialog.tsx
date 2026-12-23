@@ -14,6 +14,7 @@ import { previewPlay, previewStop, usePreview, usePreviewInHall } from "../../li
 import { ytFetchOne } from "../../lib/youtube";
 import { hasTool, useTools } from "../../lib/tools";
 import { fmtDb, fmtTime } from "../../lib/format";
+import { useEscape } from "../../hooks/useEscape";
 import { ToolInstall } from "../ToolInstall";
 import { tr, useT } from "../../i18n";
 
@@ -30,6 +31,9 @@ export function SwapDialog({ cueId }: { cueId: string }) {
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [cand, setCand] = useState<Candidate | null>(null);
+
+  const cancel = () => { void previewStop(); close(); };
+  useEscape(cancel);
 
   if (!cue) return null;
 
@@ -104,7 +108,7 @@ export function SwapDialog({ cueId }: { cueId: string }) {
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           <span className="k" style={{ color: "var(--redtx)" }}>{t("r.swap.title")}</span>
           <span style={{ flex: 1 }} />
-          <button className="b btn" onClick={() => { void previewStop(); close(); }}>{t("cancel")}</button>
+          <button className="b btn" onClick={cancel}>{t("cancel")}</button>
         </div>
         <span className="cond" style={{ fontSize: 26, fontWeight: 800 }}><span className="mono" style={{ color: "var(--acc)" }}>{cue.number}</span> {cue.name}</span>
         <span style={{ fontSize: 13, color: "var(--dim)" }}>

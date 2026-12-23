@@ -10,6 +10,7 @@ import { passLen } from "../types";
 import { fmtTime } from "../lib/format";
 import { cueRunLen } from "../lib/showMath";
 import logoPrint from "../assets/logo-print.png";
+import { useEscape } from "../hooks/useEscape";
 import { useT } from "../i18n";
 
 let paper: "A4" | "A3" = "A4";
@@ -18,6 +19,7 @@ export function PrintDialog() {
   const t = useT();
   const close = useUi((s) => s.closeDialog);
   const [size, setSize] = useState<"A4" | "A3">(paper);
+  useEscape(close);
   const print = () => {
     paper = size;
     close();

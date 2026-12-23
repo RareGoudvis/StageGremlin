@@ -40,6 +40,8 @@ export interface BgState {
   tracks: BgTrack[] | null;
   /** Services with a player window open (each keeps playing on its own). */
   openSources?: BgSource[];
+  /** Goes up each time a dead player was reopened: its new window must be put in place again. */
+  rescued?: number;
   /** Every service that reported, with its own state and fader. */
   players?: PlayerState[];
   /** Deck A and B (null = empty), and which is on air (0 = A, 1 = B). */

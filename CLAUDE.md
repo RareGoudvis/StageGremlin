@@ -86,6 +86,12 @@ explorer /select, WebView2 data dir, yt-dlp/ffmpeg) compiles but is untested.
   playlist; runs while the app is open. AUDAC setup + schedule need the admin password (one per build, hash in the
   gitignored .env.local via scripts/make-admin-hash.mjs). Untested on the real MTX.
 - Update check (GitHub releases vs the build's own tag, banner outside Run) and the app icon from docs/brand/.
+- Full screen: F11 or the top-bar button turns it on, only Esc leaves it (`src/lib/fullscreen.ts`). Esc's other jobs come
+  first: close a window, clear a selection, and in Run Stop all / Panic; in Run it leaves only in silence, in Dumbo never.
+- Background player recovery (`src-tauri/src/background/rescue.rs`): a player that crashes, stops answering for 10 s or
+  loses its engine reopens and plays on by itself, at most 3 times in 10 minutes; the reason goes to a toast and to
+  Settings › Schedule › What happened. Proven with YouTube; Spotify signed in is untested.
+- Top bar: `useTopBarFold` measures the bar and folds parts away until everything fits. New item in the bar = check 1100 px at 130%.
 - Browser mode (no Tauri): real sound through Web Audio (`src/lib/webAudioEngine.ts`); YouTube/background simulated.
 
 Next: run docs/TESTING.md on Windows, fix what breaks; M0 Widevine results decide which background sources stay.

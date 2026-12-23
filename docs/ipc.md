@@ -116,6 +116,7 @@ Note: the engine (symphonia) does not decode Opus/WebM. When the user adds such 
 | `media_watch` | `{ dir: string \| null }` | `void` | `dir` = the show folder (same as `baseDir`); watches `<dir>/media` recursively (created if missing). null = stop. Replaces any earlier watch |
 | `file_exists` | `{ paths: string[] }` | `boolean[]` | same order as `paths`; true only for existing files |
 | `show_in_folder` | `{ path: string }` | `void` | Explorer opens with the file selected (macOS: Finder; Linux: the folder) |
+| `window_fullscreen` | `{ on: boolean }` | `void` | main window full screen; the UI leaves it on Esc only (lib/fullscreen.ts) |
 | `settings_get` | – | `object` | the UI's own per-machine settings (`ui` in `<dataDir>/settings.json`); `{}` the first time |
 | `settings_set` | `{ patch: object }` | `object` | shallow merge: each top-level key replaces the stored one, `null` removes it. Returns the merged object |
 

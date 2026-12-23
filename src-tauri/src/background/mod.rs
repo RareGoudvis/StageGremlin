@@ -21,6 +21,7 @@
 //!   in setup, and the `bg_*` commands in `generate_handler!`.
 
 mod mixer;
+mod rescue;
 mod session_volume;
 pub mod window;
 
@@ -145,6 +146,8 @@ pub struct BgState {
     pub on_air: usize,
     /// Low spec mode: all services in one engine (no separate faders, swaps pause/start instead).
     pub low_spec: bool,
+    /// How many dead players were reopened (rescue.rs): the Background screen then places the new window.
+    pub rescued: u32,
 }
 
 /// One service's player, as the decks and tabs show it.
@@ -345,6 +348,8 @@ struct Inner {
     mixer: mixer::Mixer,
     /// Each service's latest report (`page` is the active one's).
     pages: HashMap<BgSource, PageReport>,
+    /// Reopening players that died (rescue.rs).
+    rescues: rescue::Rescues,
 
     session_found: bool,
     error: Option<String>,
@@ -398,6 +403,7 @@ impl Inner {
             decks: self.mixer.decks,
             on_air: self.mixer.on_air,
             low_spec: window::low_spec(),
+            rescued: self.rescues.count,
         }
     }
 
@@ -480,6 +486,7 @@ impl BgHandle {
             s.page_at = Some(Instant::now());
         }
         s.pages.insert(source, report);
+        s.rescues.heard(source, Instant::now());
     }
 }
 
@@ -538,6 +545,7 @@ pub fn start(app: AppHandle, data_dir: PathBuf) -> BgHandle {
         evals_on: Vec::new(),
         mixer: mixer::Mixer::default(),
         pages: HashMap::new(),
+        rescues: rescue::Rescues::default(),
         session_found: false,
         error: None,
     }));
@@ -600,6 +608,7 @@ fn volume_thread(app: AppHandle, shared: Arc<Mutex<Inner>>) {
         let evals_on;
         let open;
         let engines: Vec<(u32, f32)>;
+        let quiet: Vec<BgSource>;
         {
             let mut s = shared.lock().unwrap_or_else(|p| p.into_inner());
             open = s.open;
@@ -650,6 +659,9 @@ fn volume_thread(app: AppHandle, shared: Arc<Mutex<Inner>>) {
             for src in s.mixer.tick(now) {
                 s.evals_on.push((src, JS_PAUSE.into()));
             }
+            // Pages that say they play but stopped reporting: probably dead (rescue.rs).
+            let playing: Vec<BgSource> = s.pages.iter().filter(|(_, p)| p.playing).map(|(src, _)| *src).collect();
+            quiet = s.rescues.gone_quiet(&playing, now);
             evals = std::mem::take(&mut s.evals);
             evals_on = std::mem::take(&mut s.evals_on);
             // Each engine's fader gain (services sharing an engine: the loudest of them). In low
@@ -687,6 +699,9 @@ fn volume_thread(app: AppHandle, shared: Arc<Mutex<Inner>>) {
             applied = (gain, engines.clone());
         }
 
+        for src in quiet {
+            rescue::page_quiet(&app, src);
+        }
         for js in evals {
             window::eval(&app, &js);
         }
@@ -784,6 +799,7 @@ pub async fn bg_close(app: AppHandle, source: BgSource) -> Result<(), String> {
     let mut s = state.lock();
     s.mixer.forget(source);
     s.pages.remove(&source);
+    s.rescues.forget(source);
     s.source = window::active();
     s.open = window::get(&app).is_some();
     s.page = PageReport::default();
@@ -829,6 +845,7 @@ pub async fn bg_set_low_spec(app: AppHandle, on: bool) -> Result<(), String> {
     s.open = false;
     s.mixer = mixer::Mixer::default();
     s.pages.clear();
+    ALL_SOURCES.iter().for_each(|src| s.rescues.forget(*src));
     s.save();
     Ok(())
 }
@@ -1021,6 +1038,7 @@ mod tests {
             evals_on: Vec::new(),
             mixer: mixer::Mixer::default(),
             pages: HashMap::new(),
+            rescues: rescue::Rescues::default(),
             session_found: false,
             error: None,
         }

@@ -249,6 +249,14 @@ These can't be tested automatically; please check them on the real laptop:
     level at once. Turn it DOWN → allowed (unless "May not change it"). Per zone levels: "Per zone" next to Level.
 11. **Conversation:** Settings › AUDAC › Conversation with the MTX › Show → Copy, and send it along.
 
+## Full screen + Spotify that comes back (23 Dec 2026)
+
+1. Press **F11** in Build. **Good:** no title bar or taskbar, and a message says Esc leaves it. F11 again changes nothing; Esc leaves.
+2. In Run and full screen, GO, then Esc. **Good:** the cue fades out, the screen stays full. Esc again once it is silent leaves.
+3. Play a Spotify playlist (signed in). In Task Manager › Details, end one of the `msedgewebview2.exe` rows of the player.
+   **Good:** within about 10 s Spotify is back and plays on. Settings › Schedule › What happened says why.
+4. If Spotify ever stops by itself, copy that line from What happened: it holds the reason.
+
 ## Streambox from the school work laptop — findings (27 Oct 2026)
 
 - Laptop on the staff network (192.168.90.x), box on 192.168.85.x. Laptop → box works (DLNA control: volume, play/stop).

@@ -18,6 +18,7 @@ import { useMenu } from "../components/ContextMenu";
 import { panic, stopAll } from "./runActions";
 import { previewStop, usePreview } from "./preview";
 import { decideStopKey } from "./decisions";
+import { escForFullScreen } from "./fullscreen";
 
 // Overlays that live in a component's own state (Run's search box, Dumbo's PIN prompt) report here.
 const localOverlays = new Set<string>();
@@ -44,6 +45,8 @@ export function installEmergencyKeys() {
   window.addEventListener(
     "keydown",
     (e) => {
+      // First of all listeners, so it still sees what was open before this press closed it.
+      if (e.key === "Escape" && !e.repeat) escForFullScreen(e, overlayOpen());
       if (!inShowMode() || e.repeat || !isAction(e, "stopAll")) return;
       const d = decideStopKey({ now: performance.now(), lastPress, overlayOpen: overlayOpen(), isEscape: e.key === "Escape" });
       lastPress = d.lastPress;

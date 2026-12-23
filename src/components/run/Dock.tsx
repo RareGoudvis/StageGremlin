@@ -17,7 +17,10 @@ export function Dock() {
   const [tab, setTab] = useState<Tab>("pads");
   const t = useT();
   // Hidden in Run when this laptop says so (Settings › AUDAC › In Run).
-  const audacOn = useAudacConfigured() && useSettings((s) => s.ui.audac.inRun) !== "hide";
+  // (Two separate hooks: React needs every hook called on every render, or the whole screen goes blank.)
+  const configured = useAudacConfigured();
+  const inRun = useSettings((s) => s.ui.audac.inRun);
+  const audacOn = configured && inRun !== "hide";
   // "!" on the tab while another app (Touch 2) is on the MTX.
   const othersOn = !!useAudac()?.others?.length;
   const tabs: { id: Tab; label: string }[] = [
@@ -39,7 +42,7 @@ export function Dock() {
             className="b cond"
             onClick={() => setTab(x.id)}
             style={{
-              flex: 1, height: 32, borderRadius: 7, fontSize: 12, fontWeight: 800, letterSpacing: ".08em",
+              flex: 1, height: 32, borderRadius: 7, fontSize: 12, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase",
               background: tab === x.id ? "var(--hl)" : "transparent", color: tab === x.id ? "var(--bg)" : "var(--dim)",
             }}
           >

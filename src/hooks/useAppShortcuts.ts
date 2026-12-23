@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { useDoc } from "../store";
 import { useUi } from "../uiStore";
 import { requestModeByKey } from "../lib/modeSwitch";
+import { enterFullScreen } from "../lib/fullscreen";
 import { fileNew, fileOpen, fileSave, fileSaveAs } from "../lib/fileActions";
 import { isAction, useSettings, type Action } from "../settingsStore";
 
@@ -28,6 +29,11 @@ export function useAppShortcuts() {
       blockBrowserKeys(e);
       // Dumbo mode: only GO / Stop all / pads, handled in DumboView. Nothing else.
       if (useSettings.getState().ui.dumbo) return;
+      if (isAction(e, "fullScreen") && useUi.getState().dialog?.kind !== "settings") {
+        e.preventDefault();
+        void enterFullScreen();
+        return;
+      }
       // Plain letters belong to the screens (and to text fields); app shortcuts use a modifier.
       if (!(e.ctrlKey || e.metaKey || e.altKey)) return;
       const ui = useUi.getState();

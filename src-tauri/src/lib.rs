@@ -150,6 +150,7 @@ pub fn run() {
             commands::media_watch,
             commands::file_exists,
             commands::show_in_folder,
+            commands::window_fullscreen,
             commands::settings_get,
             commands::settings_set,
             background::bg_open,

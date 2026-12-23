@@ -418,7 +418,10 @@ function stopCue(cueId: string) {
 }
 
 function stopEverything(secs: number, curve: Curve) {
-  for (const r of eng.running) stopRunning(r, secs, curve);
+  for (const r of eng.running) {
+    r.stopping = false; // Panic also cuts what Stop all is still fading out
+    stopRunning(r, secs, curve);
+  }
   eng.pending = [];
   stopTone();
 }

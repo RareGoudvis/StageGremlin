@@ -167,7 +167,7 @@ const ACTION_LABEL: Record<Action, TKey> = {
   modeBuild: "s.act.modeBuild", modePreflight: "s.act.modePreflight", modeRun: "s.act.modeRun", modeBackground: "s.act.modeBackground",
   save: "s.act.save", saveAs: "s.act.saveAs", open: "s.act.open", newShow: "s.act.newShow",
   importAudio: "s.act.importAudio", youtube: "s.act.youtube", undo: "s.act.undo", redo: "s.act.redo",
-  print: "s.act.print", bigMode: "s.act.bigMode", theme: "s.act.theme", redMode: "s.act.redMode",
+  print: "s.act.print", fullScreen: "s.act.fullScreen", bigMode: "s.act.bigMode", theme: "s.act.theme", redMode: "s.act.redMode",
   pauseAll: "s.act.pauseAll", bgDuck: "s.act.bgDuck", bgRestore: "s.act.bgRestore", bgPlayPause: "s.act.bgPlayPause",
   bgNext: "s.act.bgNext", settings: "s.act.settings", cut: "s.act.cut", copy: "s.act.copy",
   paste: "s.act.paste", duplicate: "s.act.duplicate",

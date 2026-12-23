@@ -74,6 +74,7 @@ export interface Commands {
   /** P in Run: pause / resume everything. Returns true when now paused. GO while paused resumes. */
   engine_pause_all: { args: undefined; ret: boolean };
   show_in_folder: { args: { path: string }; ret: void };
+  window_fullscreen: { args: { on: boolean }; ret: void };
   /** Watch a folder; changes arrive as media://changed. */
   media_watch: { args: { dir: string }; ret: void };
   show_export_zip: { args: { showPath: string; dest: string }; ret: void };
@@ -93,6 +94,14 @@ export async function call<K extends keyof Commands>(
   return mockInvoke(cmd, a) as Promise<Commands[K]["ret"]>;
 }
 
+/** A background player died by itself and was reopened (src-tauri/src/background/rescue.rs). */
+export interface BgRescue {
+  source: string;
+  state: "reopened" | "playing" | "notPlaying" | "gaveUp";
+  /** Why it stopped, technical (English). */
+  reason: string;
+}
+
 export interface Events {
   "engine://state": EngineState;
   "engine://error": string;
@@ -101,6 +110,7 @@ export interface Events {
   "yt://progress": YtProgress;
   "yt://install": YtInstallProgress;
   "media://changed": { path: string; kind: string };
+  "bg://rescue": BgRescue;
 }
 
 export async function on<K extends keyof Events>(event: K, cb: (payload: Events[K]) => void): Promise<UnlistenFn> {

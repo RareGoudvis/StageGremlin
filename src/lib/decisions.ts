@@ -18,6 +18,15 @@ export function decideStopKey(p: { now: number; lastPress: number; overlayOpen: 
   return { action: "stopAll", lastPress: p.now };
 }
 
+/**
+ * Does this Esc leave full screen (fullscreen.ts)? Only when it has nothing else to do: nothing open,
+ * and in Run also no sound and no other Esc just before it (that is somebody going for Panic).
+ */
+export function escLeavesFullScreen(p: { dumbo: boolean; run: boolean; sounding: boolean; sinceLastEsc: number; busy: boolean }): boolean {
+  if (p.dumbo || p.busy) return false;
+  return !p.run || (!p.sounding && p.sinceLastEsc > 1500);
+}
+
 /** Same-device test, tolerant of how Windows names one device in different lists. */
 export function sameDevice(a: string | null, b: string | null): boolean {
   if (!a || !b) return false;

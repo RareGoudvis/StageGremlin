@@ -42,7 +42,7 @@ export const en = {
   "b.wave.kept": "kept {t}",
   // inspector › Sound
   "b.sound.intro": "Quick settings. The cue editor (Enter) has the EQ bands and compressor curves.",
-  "b.sound.tone": "Tone", "b.sound.eqPreset": "EQ preset", "b.sound.custom": "Custom (set in the cue editor)",
+  "b.sound.tone": "Tone", "b.sound.eqPreset": "EQ preset", "b.sound.custom": "Custom (set in the cue editor)", "b.sound.customShort": "Custom",
   "b.sound.compPreset": "Compressor preset", "b.sound.placement": "Placement",
   "b.sound.under": "Duck (U)", "b.sound.underHint": "Level U drops this cue to while someone talks",
   "b.sound.showDefault": "Show default {n} dB", "b.sound.own": "Own", "b.sound.underLevel": "Duck level",
@@ -193,7 +193,7 @@ export const nl: Partial<Record<keyof typeof en, string>> = {
   "b.wave.attachTip": "{n} {name}: sleep om te kiezen wanneer het start",
   "b.wave.kept": "blijft {t}",
   "b.sound.intro": "Snelle instellingen. De cue-editor (Enter) heeft de EQ-banden en compressorcurves.",
-  "b.sound.tone": "Klank", "b.sound.eqPreset": "EQ-preset", "b.sound.custom": "Eigen (ingesteld in de cue-editor)",
+  "b.sound.tone": "Klank", "b.sound.eqPreset": "EQ-preset", "b.sound.custom": "Eigen (ingesteld in de cue-editor)", "b.sound.customShort": "Eigen",
   "b.sound.compPreset": "Compressor-preset", "b.sound.placement": "Plaats",
   "b.sound.under": "Zachter (U)", "b.sound.underHint": "Het niveau waarnaar U deze cue zakt terwijl iemand praat",
   "b.sound.showDefault": "Standaard van de show {n} dB", "b.sound.own": "Eigen", "b.sound.underLevel": "Niveau zachter",

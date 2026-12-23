@@ -33,6 +33,8 @@ cpal = "0.18"
 windows-sys = { version = "0.59", features = ["Win32_System_Power"] }
 # Background player: find the web player's audio session and set its volume (Core Audio).
 # Same version Tauri's WebView2 bindings already use, so nothing extra is compiled.
+# Background player: hear it when a web player's browser engine stops (rescue.rs). Tauri's own version.
+webview2-com = "0.39"
 windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_Media_Audio",

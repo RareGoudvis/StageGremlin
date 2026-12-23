@@ -35,13 +35,13 @@ export function MasterMeter() {
   const bar = (db: number, holdDb: number, label: string) => (
     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
       <span className="mono" style={{ fontSize: 9.5, color: "var(--mute)", width: 7 }}>{label}</span>
-      <div style={{ position: "relative", width: 150, height: 7, background: "var(--p3)", borderRadius: 2, overflow: "hidden" }}>
+      <div style={{ position: "relative", width: "var(--meter-w, 150px)", height: 7, background: "var(--p3)", borderRadius: 2, overflow: "hidden" }}>
         <div
           style={{
             position: "absolute", left: 0, top: 0, bottom: 0, width: `${pos(db) * 100}%`,
             // Green up to −12, amber to −3, red above: same gradient as the mockup.
             background: "linear-gradient(to right, var(--acc) 0%, var(--acc) 75%, var(--amb) 88%, var(--red) 100%)",
-            backgroundSize: "150px 100%",
+            backgroundSize: "var(--meter-w, 150px) 100%",
           }}
         />
         <span style={{ position: "absolute", top: 0, bottom: 0, width: 2, left: `calc(${pos(holdDb) * 100}% - 2px)`, background: "var(--hl)", opacity: holdDb > FLOOR_DB ? 1 : 0 }} />
@@ -55,7 +55,7 @@ export function MasterMeter() {
         {bar(dbL, h.l, "L")}
         {bar(dbR, h.r, "R")}
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 1, alignItems: "flex-start", width: 74 }}>
+      <div className="tb-meter-text" style={{ display: "flex", flexDirection: "column", gap: 1, alignItems: "flex-start", width: 74 }}>
         <span
           className="mono"
           style={{

@@ -42,7 +42,7 @@ export function BackgroundDock() {
   return (
     <div style={{ flex: 1, minHeight: 0, margin: 6, borderRadius: 10, border: "2px solid var(--cyline)", background: "var(--cybg)", color: "var(--cytx)", display: "flex", flexDirection: "column", gap: 8, padding: 10 }} className="scroll">
       {/* Header: source + lock */}
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
         <span className="k" style={{ color: "var(--cy)" }}>{t("top.background")}</span>
         <select
           className="select"
@@ -50,7 +50,7 @@ export function BackgroundDock() {
           disabled={locked}
           value={st?.source ?? ""}
           onChange={(e) => { touch(); bgDo(bg.open(e.target.value as BgSource, false), setErr); }}
-          style={{ height: 28, fontSize: 12.5, flex: 1, minWidth: 0 }}
+          style={{ height: 28, fontSize: 12.5, flex: "1 0 100px" }}
         >
           <option value="" disabled>{t("s.dock.pick")}</option>
           {sources.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
@@ -102,7 +102,7 @@ export function BackgroundDock() {
           style={{ accentColor: "var(--cy)" }}
           aria-label={t("s.dock.level")}
         />
-        <span className="mono" style={{ width: 52, textAlign: "right" }}>{(st?.levelDb ?? 0).toFixed(1)} dB</span>
+        <span className="mono" style={{ minWidth: 52, textAlign: "right", whiteSpace: "nowrap" }}>{(st?.levelDb ?? 0).toFixed(1)} dB</span>
       </label>
 
       {/* Track list: rows the web player shows (playlist or queue). Tap = play that row. */}

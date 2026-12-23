@@ -139,7 +139,7 @@ export function CalibrationCard() {
   // Leaving Preflight stops the tone.
   useEffect(() => () => void call("engine_tone", { kind: null }).catch(() => {}), []);
   return (
-    <div style={{ padding: 14, borderRadius: 12, border: "1px solid var(--line)", background: "var(--p1)", display: "flex", flexDirection: "column", gap: 8 }}>
+    <div className="audio-card">
       <span className="k">{t("r.cal.title")}</span>
       <span style={{ fontSize: 12.5, color: "var(--dim)" }}>
         {t("r.cal.explain", { lufs: target })}
@@ -155,11 +155,13 @@ export function CalibrationCard() {
           <button key={f} className="b chip" aria-pressed={hz === f} onClick={() => { setHz(f); if (tone === "line") void play("line", f); }}
             style={{ height: 28, fontSize: 12, padding: "0 8px" }}>{fmtHz(f)}</button>
         ))}
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
         <input className="input mono" aria-label={t("r.cal.hzAria")} type="number" min={20} max={20000} step={1} value={hz}
           onChange={(e) => setHz(Math.max(20, Math.min(20000, Number(e.target.value) || 1000)))}
           onBlur={() => tone === "line" && void play("line")} onKeyDown={(e) => e.key === "Enter" && void play("line")}
           style={{ width: 90, height: 28 }} />
         <span style={{ fontSize: 12, color: "var(--dim)" }}>Hz</span>
+        </span>
       </div>
     </div>
   );
@@ -221,9 +223,9 @@ export function OutputPicker({ preview = false }: { preview?: boolean }) {
   if (preferred && !names.includes(preferred)) names.push(preferred);
 
   return (
-    <div style={{ marginTop: 10, padding: 14, borderRadius: 12, border: "1px solid var(--line)", background: "var(--p1)", display: "flex", flexDirection: "column", gap: 8 }}>
+    <div className="audio-card">
       <span className="k">{preview ? t("r.out.preview") : t("r.out.show")}</span>
-      <span style={{ fontSize: 12.5, color: "var(--mute)" }}>
+      <span style={{ fontSize: 12.5, color: "var(--dim)" }}>
         {preview
           ? t("r.out.previewHint")
           : t("r.out.showHint")}

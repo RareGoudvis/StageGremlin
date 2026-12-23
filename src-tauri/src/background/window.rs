@@ -188,7 +188,13 @@ pub fn open(app: &AppHandle, source: BgSource, show: bool, link: Option<Url>) ->
         }
         return Ok(());
     }
+    create(app, source, show, show, url)
+}
 
+/// Makes `source`'s window, without making it active (rescue.rs reopens a dead one with this).
+/// `focus`: also give it the keyboard. Never for a window that opens by itself: in Run the spacebar
+/// must stay GO.
+pub fn create(app: &AppHandle, source: BgSource, show: bool, focus: bool, url: Url) -> Result<(), String> {
     let mut builder = WebviewWindowBuilder::new(app, label(source), WebviewUrl::External(url))
         // Same account, same engine (see `data_dir`); low spec: the main window's.
 
@@ -196,6 +202,7 @@ pub fn open(app: &AppHandle, source: BgSource, show: bool, link: Option<Url>) ->
         .inner_size(1100.0, 760.0)
         .min_inner_size(600.0, 400.0)
         .visible(show)
+        .focused(focus)
         .initialization_script(INJECT_JS)
         // Must match the main window (tauri.conf.json): windows sharing one browser data folder
         // must agree on this, or WebView2 refuses to create the second one.
@@ -219,6 +226,7 @@ pub fn open(app: &AppHandle, source: BgSource, show: bool, link: Option<Url>) ->
     }
     let win = builder.build().map_err(|e| e.to_string())?;
     remember_engine_pid(&win, source);
+    watch_engine(&win, source);
 
     // X = hide, so a mis-click never stops the music. The main window's close destroys it.
     let for_close = win.clone();
@@ -231,10 +239,53 @@ pub fn open(app: &AppHandle, source: BgSource, show: bool, link: Option<Url>) ->
             }
         }
     });
-    if show {
+    if focus {
         let _ = win.set_focus();
     }
     Ok(())
+}
+
+/// WebView2 tells us when the page's process or its whole browser engine stops: then rescue.rs
+/// reopens the player. (Its helper processes, such as graphics, restart by themselves.)
+fn watch_engine(win: &WebviewWindow, source: BgSource) {
+    let app = win.app_handle().clone();
+    let _ = win.with_webview(move |webview| {
+        #[cfg(windows)]
+        {
+            use webview2_com::Microsoft::Web::WebView2::Win32::{
+                ICoreWebView2ProcessFailedEventArgs2, COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED,
+                COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED, COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE,
+            };
+            use windows::core::Interface;
+            let handler = webview2_com::ProcessFailedEventHandler::create(Box::new(move |_, args| {
+                let Some(args) = args else { return Ok(()) };
+                let mut kind = COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED;
+                // SAFETY: plain reads from the event WebView2 just handed us.
+                unsafe { args.ProcessFailedKind(&mut kind) }?;
+                let what = match kind {
+                    COREWEBVIEW2_PROCESS_FAILED_KIND_BROWSER_PROCESS_EXITED => "the browser engine stopped",
+                    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_EXITED => "the page crashed",
+                    COREWEBVIEW2_PROCESS_FAILED_KIND_RENDER_PROCESS_UNRESPONSIVE => "the page hung",
+                    _ => return Ok(()),
+                };
+                // Newer WebView2: also why (3 = crashed, 5 = out of memory…) and the exit code.
+                let mut detail = String::new();
+                if let Ok(args2) = args.cast::<ICoreWebView2ProcessFailedEventArgs2>() {
+                    let (mut reason, mut code) = (Default::default(), 0i32);
+                    if unsafe { args2.Reason(&mut reason) }.is_ok() && unsafe { args2.ExitCode(&mut code) }.is_ok() {
+                        detail = format!(" (reason {}, code {:#x})", reason.0, code);
+                    }
+                }
+                super::rescue::player_died(&app, source, format!("{what}{detail}"));
+                Ok(())
+            }));
+            let mut token = Default::default();
+            // SAFETY: a plain WebView2 COM call on the webview's own thread (with_webview runs there).
+            let _ = unsafe { webview.controller().CoreWebView2().and_then(|core| core.add_ProcessFailed(&handler, &mut token)) };
+        }
+        #[cfg(not(windows))]
+        let _ = (webview, app, source);
+    });
 }
 
 /// Ask WebView2 which browser process runs this window (the engine); its audio session is found by it.

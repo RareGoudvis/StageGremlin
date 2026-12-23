@@ -8,6 +8,7 @@ import { usePreview } from "./preview";
 import { useTools } from "./tools";
 import { useYt } from "./youtube";
 import { checkFiles, startMediaChecks, useMedia } from "./media";
+import { tellRescue } from "./bgRescue";
 
 const DEBOUNCE_MS = 150;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -51,6 +52,7 @@ export function startEngineSync() {
     useMedia.getState().onChanged(m.path, m.kind);
     void checkFiles();
   });
+  void on("bg://rescue", tellRescue);
   startMediaChecks();
   // The first engine://output event may fire before we listen, so also ask once.
   call("audio_output_status").then(engine.setOutput, (e) => console.warn("[cueplay] audio_output_status", e));

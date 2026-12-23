@@ -22,7 +22,16 @@ export const en = {
   // tools (yt-dlp, ffmpeg)
   "m.tool.missing": "{tool} is not installed.", "m.tool.install": "Install {tool}",
   "m.tool.failed": "Installing {tool} failed: {e}", "m.tool.installed": "{tool} installed",
+  // full screen
+  "m.full.enter": "Full screen", "m.full.on": "Full screen. Press Esc to leave it",
+  "m.full.onRun": "Full screen. Esc leaves it when nothing is playing", "m.full.failed": "Full screen didn't work: {e}",
   // window title, settings file
+  // a background player that died and was reopened (lib/bgRescue.ts)
+  "m.rescue.reopened": "{src} stopped by itself and is open again",
+  "m.rescue.playing": "{src} stopped by itself. It is open again and playing",
+  "m.rescue.notPlaying": "{src} stopped by itself. It is open again, but press play yourself",
+  "m.rescue.gaveUp": "{src} keeps stopping. Open it again in Background",
+  "m.rescue.why": "{text} ({reason})",
   "m.untitled": "Untitled", "m.settingsFile": "StageGremlin settings",
 } as const;
 
@@ -44,5 +53,12 @@ export const nl: Partial<Record<keyof typeof en, string>> = {
   "m.mode.holdToLeave": "Hou {mode} een seconde ingedrukt (of druk twee keer {key}) om SHOW te verlaten",
   "m.tool.missing": "{tool} is niet geïnstalleerd.", "m.tool.install": "{tool} installeren",
   "m.tool.failed": "{tool} installeren mislukt: {e}", "m.tool.installed": "{tool} geïnstalleerd",
+  "m.full.enter": "Volledig scherm", "m.full.on": "Volledig scherm. Druk op Esc om eruit te gaan",
+  "m.full.onRun": "Volledig scherm. Esc sluit het als er niets speelt", "m.full.failed": "Volledig scherm lukte niet: {e}",
+  "m.rescue.reopened": "{src} was vanzelf gestopt en staat weer open",
+  "m.rescue.playing": "{src} was vanzelf gestopt. Staat weer open en speelt verder",
+  "m.rescue.notPlaying": "{src} was vanzelf gestopt. Staat weer open, maar druk zelf op play",
+  "m.rescue.gaveUp": "{src} blijft stoppen. Open het opnieuw in Achtergrond",
+  "m.rescue.why": "{text} ({reason})",
   "m.untitled": "Naamloos", "m.settingsFile": "StageGremlin-instellingen",
 };

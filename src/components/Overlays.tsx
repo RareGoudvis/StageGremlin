@@ -26,7 +26,7 @@ export function ConfirmDialog() {
   if (!req) return null;
   return (
     <div className="scrim" onPointerDown={(e) => e.target === e.currentTarget && answer(false)}>
-      <div role="alertdialog" aria-label={req.title} className="dialog" style={{ borderColor: req.danger ? "var(--amb)" : "var(--line)" }}>
+      <div role="alertdialog" aria-label={req.title} className="dialog" style={{ borderColor: req.danger ? "var(--red)" : "var(--line)" }}>
         <span className="cond" style={{ fontSize: 24, fontWeight: 800 }}>{req.title}</span>
         <span style={{ fontSize: 15, color: "var(--dim)", lineHeight: 1.4 }}>{req.body}</span>
         <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
@@ -35,7 +35,7 @@ export function ConfirmDialog() {
             ref={okRef}
             className="b btn"
             onClick={() => answer(true)}
-            style={{ height: 40, fontWeight: 800, background: req.danger ? "var(--amb)" : "var(--gobg)", color: req.danger ? "var(--onamb)" : "var(--ongo)" }}
+            style={{ height: 40, fontWeight: 800, background: req.danger ? "var(--red)" : "var(--gobg)", color: req.danger ? "var(--onred)" : "var(--ongo)" }}
           >
             {req.confirmLabel}
           </button>

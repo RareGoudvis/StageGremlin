@@ -53,8 +53,11 @@ export function BackgroundView() {
         </section>
       ) : (
         <section aria-label={t("bgv.playback")} className="scroll" style={{ ...panel, padding: 16, display: "flex", flexDirection: "column", gap: 14, position: "relative" }}>
-          <button className="b btn btn-ghost" aria-label={t("bgv.fold")} title={t("bgv.fold")} onClick={() => fold(true)}
-            style={{ position: "absolute", top: 6, right: 6, width: 30, height: 28, justifyContent: "center", padding: 0, fontSize: 16, zIndex: 1 }}>‹</button>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", margin: "-6px 0 -6px" }}>
+            <span className="k">{t("bgv.playback")}</span>
+            <button className="b btn" aria-label={t("bgv.fold")} title={t("bgv.fold")} onClick={() => fold(true)}
+              style={{ width: 30, height: 28, justifyContent: "center", padding: 0, fontSize: 16 }}>‹</button>
+          </div>
           <Decks />
           <span style={{ marginTop: "auto", paddingTop: 10, borderTop: "1px solid var(--line)", fontSize: 12, color: "var(--mute)", lineHeight: 1.45 }}>{t("bgv.noGo")}</span>
         </section>
@@ -145,8 +148,9 @@ function Player() {
       window.removeEventListener("resize", place);
       unlistenMove?.();
     };
-    // Re-place when another service becomes active: its own window takes the area.
-  }, [show, st?.source]);
+    // Re-place when another service becomes active (its own window takes the area), or when a player
+    // that died was reopened (a new window).
+  }, [show, st?.source, st?.rescued]);
 
   // Leaving this screen: the player becomes a normal, hidden window again (Run's dock takes over).
   useEffect(() => () => bgDo(bg.dock(null)), []);

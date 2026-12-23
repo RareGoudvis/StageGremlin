@@ -88,6 +88,7 @@ The app tells you when a newer build is on GitHub (banner in Build, or Settings 
 |---|---|
 | Space (or Enter) | GO |
 | Esc · Esc Esc | Stop all (with a fade) · Panic (cut at once) |
+| F11 | Full screen (everywhere). Esc leaves it once nothing is playing |
 | S | Stop the cue that's playing |
 | U | Duck the playing cue (press again to bring it back) |
 | V | Release a vamp |

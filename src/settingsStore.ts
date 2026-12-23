@@ -30,6 +30,7 @@ export const ACTIONS = {
   undo: { label: "Undo", key: "Ctrl+Z", where: "Build" },
   redo: { label: "Redo", key: "Ctrl+Y", where: "Build" },
   print: { label: "Print cue sheet", key: "Ctrl+P", where: "Everywhere" },
+  fullScreen: { label: "Full screen (Esc leaves)", key: "F11", where: "Everywhere" },
   bigMode: { label: "Big mode", key: "Ctrl+B", where: "Everywhere" },
   theme: { label: "Cycle theme", key: "Ctrl+T", where: "Everywhere" },
   redMode: { label: "Red night mode", key: "Ctrl+Shift+R", where: "Everywhere" },

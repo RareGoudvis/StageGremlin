@@ -26,7 +26,7 @@ export function Row({ label, children, hint, stack }: { label: string; children:
 /** A titled block in the inspector. */
 export function Group({ title, color, children, right }: { title: string; color?: string; children: ReactNode; right?: ReactNode }) {
   return (
-    <section style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+    <section className="group" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span className="k" style={{ color, marginRight: "auto" }}>{title}</span>
         {right}

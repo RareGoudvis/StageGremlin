@@ -9,22 +9,26 @@ import { keyFor } from "../settingsStore";
 import { enableDumbo } from "../lib/media";
 import { ModeSwitch } from "./ModeSwitch";
 import { MasterMeter } from "./MasterMeter";
-import { Gear } from "./Icons";
+import { Expand, Gear } from "./Icons";
 import { FileMenuButton } from "./FileMenu";
 import logoHead from "../assets/logo-head.png";
 import { BackgroundButton } from "./background/BackgroundPanel";
 import { AudacButton } from "./audac/AudacPanel";
 import { useAudacConfigured } from "../lib/audac";
+import { enterFullScreen, useFullScreen } from "../lib/fullscreen";
 import { useT } from "../i18n";
+import { useTopBarFold } from "../hooks/useTopBarFold";
 
 export function TopBar({ preflightOk }: { preflightOk: boolean }) {
   const mode = useDoc((s) => s.mode);
   const t = useT();
   const audacOn = useAudacConfigured();
+  const bar = useTopBarFold();
+  const full = useFullScreen((s) => s.on);
 
   return (
-    // className "topbar": folds up in steps when narrow (styles.css, "Top bar").
-    <header className="topbar" style={{ height: 56, flex: "none", display: "flex", alignItems: "center", gap: 14, padding: "0 16px", borderBottom: "1px solid var(--line)", background: "var(--bg)", position: "relative", zIndex: 30 }}>
+    // Folds up in steps when its contents don't fit (useTopBarFold.ts; styles.css, "Top bar").
+    <header ref={bar} className="topbar" style={{ height: 56, flex: "none", display: "flex", alignItems: "center", gap: 14, padding: "0 16px", borderBottom: "1px solid var(--line)", background: "var(--bg)", position: "relative", zIndex: 30 }}>
       <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
         {/* The gremlin's head: the full logo is too busy at this size (the whole artwork is in Settings › About). */}
         <img src={logoHead} alt="" width={34} height={34} style={{ borderRadius: 8, flex: "none" }} />
@@ -44,6 +48,13 @@ export function TopBar({ preflightOk }: { preflightOk: boolean }) {
       {/* Not on the Background screen: its right side already has the zones, and a window from here
           would open underneath the docked player (a real window). */}
       {mode !== "run" && mode !== "background" && audacOn && <AudacButton />}
+      {/* Only to turn it on: Esc is the way out (lib/fullscreen.ts). */}
+      {!full && (
+        <button className="b btn btn-icon tb-full" tabIndex={-1} onClick={() => void enterFullScreen()} title={`${t("m.full.enter")} · ${keyFor("fullScreen")}`}
+          aria-label={t("m.full.enter")} style={{ width: 36, height: 36, background: "var(--p2)" }}>
+          <Expand />
+        </button>
+      )}
       {/* Settings is reachable everywhere, Run included: if the output disappears mid-show you need it.
           Icon AND word, so nobody has to guess what the gear does. */}
       <button className="b btn" tabIndex={-1} onClick={() => useUi.getState().openDialog({ kind: "settings" })} title={`${t("top.settings")} · ${keyFor("settings")}`}
@@ -108,7 +119,7 @@ export function MasterFader() {
         // A vertical fader, like on the desk.
         style={{ writingMode: "vertical-lr", direction: "rtl", width: 16, height: 44, margin: 0 }}
       />
-      <span style={{ display: "flex", flexDirection: "column", width: 46 }}>
+      <span className="tb-master-text" style={{ display: "flex", flexDirection: "column", width: 46 }}>
         <span className="k tb-master-label" style={{ fontSize: 9.5 }}>{t("m.master.label")}</span>
         <span className="mono" style={{ fontSize: 11, color: db > 0 ? "var(--amb)" : db < 0 ? "var(--dim)" : "var(--text)" }}>
           {db === 0 ? "0 dB" : `${db > 0 ? "+" : "−"}${Math.abs(db).toFixed(1)}`}

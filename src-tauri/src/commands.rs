@@ -18,7 +18,7 @@ use cueplay_engine::show::Cue;
 use cueplay_engine::tone::ToneKind;
 use cueplay_engine::{show, GoResult, Show};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::engine_thread::{self, EngineHandle, OutputStatus};
 use crate::files;
@@ -333,6 +333,16 @@ pub async fn file_exists(paths: Vec<String>) -> Result<Vec<bool>, String> {
 #[tauri::command]
 pub fn show_in_folder(path: String) -> Result<(), String> {
     files::show_in_folder(Path::new(&path))
+}
+
+/// Full screen on or off for the main window. The UI decides when (Esc leaves it).
+/// Async: changing a window from a synchronous command can deadlock on Windows.
+#[tauri::command]
+pub async fn window_fullscreen(app: AppHandle, on: bool) -> Result<(), String> {
+    let win = app.get_webview_window("main").ok_or("no main window")?;
+    win.set_fullscreen(on).map_err(|e| e.to_string())?;
+    // The keyboard stays with the show: Space must be GO and Esc must work.
+    win.set_focus().map_err(|e| e.to_string())
 }
 
 // ---- UI settings (per machine) ----

@@ -71,8 +71,10 @@ YouTube's own audio stream and needs no ffmpeg).
 
 `bg_dock` `{ rect: { x, y, w, h } | null }`: the Background screen places the player window over its middle area (physical px inside the main window; frameless, owned by the main window); `null` makes it a normal hidden window again.
 `BgConfig = { duckDb: number /* −30 */, duckTime: number /* 1.5 */, restoreTime: number /* 3 */, restoreHold: number /* 2 */, autoDuck: boolean, offsets: Record<BgSource, number> /* beatport −6 */ }`
-`BgState` event `bg://state` (~4 Hz) → `{ source: BgSource \| null, open: boolean, visible: boolean, playing: boolean, title: string \| null, artist: string \| null, position: number \| null, duration: number \| null, levelDb: number, ducked: boolean, sessionFound: boolean, error: string \| null, tracks: { title: string, artist: string \| null }[] \| null, openSources: BgSource[], players: PlayerState[], decks: [BgSource \| null, BgSource \| null], onAir: 0 \| 1, lowSpec: boolean }` (tracks: best effort, null = not available for this source)
+`BgState` event `bg://state` (~4 Hz) → `{ source: BgSource \| null, open: boolean, visible: boolean, playing: boolean, title: string \| null, artist: string \| null, position: number \| null, duration: number \| null, levelDb: number, ducked: boolean, sessionFound: boolean, error: string \| null, tracks: { title: string, artist: string \| null }[] \| null, openSources: BgSource[], players: PlayerState[], decks: [BgSource \| null, BgSource \| null], onAir: 0 \| 1, lowSpec: boolean, rescued: number /* dead players reopened */ }` (tracks: best effort, null = not available for this source)
 `PlayerState = { source, playing, title, artist, position, duration, levelDb /* its fader */, held /* faded out */ }`
+
+`bg://rescue` → `{ source: BgSource, state: "reopened" \| "playing" \| "notPlaying" \| "gaveUp", reason: string }`: a player died by itself (its browser engine stopped, or a playing page did not report for 10 s) and was reopened on the same page; when it was playing here, play is pressed again. At most 3 times in 10 minutes (background/rescue.rs).
 
 Each player's volume = overall gain (level, duck, auto-duck, faded pause) × its own fader, applied per engine to the Windows audio sessions (mixer.rs, 20 ms ticks).
 

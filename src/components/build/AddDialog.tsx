@@ -62,13 +62,15 @@ export function AddDialog({ tab: firstTab }: { tab?: AddTab }) {
           <span style={{ flex: 1, fontSize: 20, fontWeight: 800 }}>{t("add.title")}</span>
           <button className="b btn btn-icon" aria-label={t("close")} onClick={close} style={{ width: 36, height: 36 }}><Close /></button>
         </div>
-        <div role="tablist" style={{ display: "flex", gap: 6, padding: "0 22px 14px", flexWrap: "wrap" }}>
-          {TABS.map((x) => (
-            <button key={x.id} role="tab" aria-selected={tab === x.id} className="b" onClick={() => setTab(x.id)}
-              style={{ height: 36, padding: "0 14px", borderRadius: 999, fontSize: 13, fontWeight: 700, border: tab === x.id ? "1px solid var(--hl)" : "1px solid var(--line)", background: tab === x.id ? "var(--hl)" : "var(--p1)", color: tab === x.id ? "var(--bg)" : "var(--text)" }}>
-              {t(x.label)}
-            </button>
-          ))}
+        {/* The same segmented control as every other "one of these" choice in the app. */}
+        <div style={{ padding: "0 22px 14px" }}>
+          <div role="tablist" className="chips">
+            {TABS.map((x) => (
+              <button key={x.id} role="tab" aria-selected={tab === x.id} className="b chip" onClick={() => setTab(x.id)} style={{ height: 32, padding: "0 14px" }}>
+                {t(x.label)}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div style={{ padding: "0 22px 18px", minHeight: 230, display: "flex", flexDirection: "column", gap: 14 }}>
