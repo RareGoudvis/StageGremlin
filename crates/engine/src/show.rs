@@ -220,14 +220,17 @@ impl Default for Compressor {
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Loudness {
-    /// Integrated loudness, LUFS.
-    pub lufs: f64,
-    /// True peak, dBTP.
-    pub true_peak_db: f64,
+    /// Integrated loudness, LUFS. None = can't be measured: silent, or shorter than 0.4 s.
+    pub lufs: Option<f64>,
+    /// True peak, dBTP. None = silent.
+    pub true_peak_db: Option<f64>,
     /// Loudness range, LU.
     pub lra: f64,
     /// File duration in seconds.
     pub duration: f64,
+    /// When the measured file was last changed (ms since 1970). A file with another time has to be
+    /// measured again. None in older shows.
+    pub file_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Default)]
@@ -355,12 +358,12 @@ pub struct NormGain {
 
 /// gain = target − measured, capped so the boosted true peak stays under the ceiling.
 pub fn norm_gain(l: &Loudness, s: &ShowSettings) -> NormGain {
-    if !l.lufs.is_finite() {
-        // Silent file: leave it alone.
+    let (Some(lufs), Some(true_peak_db)) = (l.lufs, l.true_peak_db) else {
+        // Silent or too short to measure: leave the level alone, the operator sets it by ear.
         return NormGain { gain_db: 0.0, peak_limited: false };
-    }
-    let wanted = s.target_lufs - l.lufs;
-    let cap = s.peak_ceiling_db - l.true_peak_db;
+    };
+    let wanted = s.target_lufs - lufs;
+    let cap = s.peak_ceiling_db - true_peak_db;
     if wanted > cap {
         NormGain { gain_db: cap, peak_limited: true }
     } else {
@@ -522,13 +525,27 @@ pub fn load(path: &Path) -> Result<Show, ShowFileError> {
     let text = std::fs::read_to_string(path)?;
     let mut show: Show = serde_json::from_str(&text)?;
     show.upgrade();
+    // A backup sits in `<show folder>/backups/`, but its "media/x.mp3" paths count from the show
+    // folder. Point them there, so opening a backup finds its sound.
+    if let Some(dir) = path.parent().filter(|d| d.file_name().is_some_and(|n| n.eq_ignore_ascii_case("backups"))) {
+        let home = dir.parent().unwrap_or(dir);
+        let fix = |file: &mut String| {
+            if !file.is_empty() && !Path::new(file.as_str()).is_absolute() && !dir.join(&file).exists() {
+                *file = home.join(&file).to_string_lossy().to_string();
+            }
+        };
+        for c in show.sections.iter_mut().flat_map(|s| s.cues.iter_mut()).chain(show.pads.iter_mut().map(|p| &mut p.cue)) {
+            fix(&mut c.file);
+            c.swapped_from.as_mut().map(fix);
+        }
+    }
     Ok(show)
 }
 
 /// Saves the show next to its media. Files that live outside `<show folder>/media`
 /// are copied in and their paths rewritten, so the folder is always complete.
 /// Writes to a temp file first, then renames, so a crash mid-save never leaves a
-/// half-written show. The previous version is kept in `backups/` (last 20).
+/// half-written show. The previous version is kept in `backups/` (last 20 of this show).
 ///
 /// `from_dir` is the folder the show was opened from or last saved to. Relative paths
 /// (`media/x.m4a`) are read from THERE, so "Save as" into another folder copies the
@@ -626,19 +643,43 @@ fn rel(dir: &Path, abs: &Path) -> String {
     abs.strip_prefix(dir).unwrap_or(abs).to_string_lossy().replace('\\', "/")
 }
 
+/// How many older versions of a show are kept.
+const KEEP_BACKUPS: usize = 20;
+
+/// Copies the show as it is on disk to `backups/<show name>-<time>.sg` and drops this show's oldest
+/// ones. Anything else in that folder (another show's backups, somebody's notes) is left alone.
 fn backup(dir: &Path, path: &Path) -> Result<(), std::io::Error> {
     let backups = dir.join("backups");
     std::fs::create_dir_all(&backups)?;
-    let stamp = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-    std::fs::copy(path, backups.join(format!("{stem}-{stamp}.sg")))?;
-    let mut all: Vec<_> = std::fs::read_dir(&backups)?.filter_map(|e| e.ok()).map(|e| e.path()).collect();
-    all.sort();
-    while all.len() > 20 {
-        let _ = std::fs::remove_file(all.remove(0));
+    let stem = path.file_stem().unwrap_or_default().to_string_lossy().to_string();
+    let mut own: Vec<(u128, PathBuf)> =
+        std::fs::read_dir(&backups)?.flatten().filter_map(|e| Some((backup_time(&stem, &e.path())?, e.path()))).collect();
+    own.sort();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    // Always later than the newest one, so two quick saves (or a clock set back) never overwrite a backup.
+    let stamp = now.max(own.last().map_or(0, |(t, _)| t + 1));
+    let target = backups.join(format!("{stem}-{stamp}.sg"));
+    std::fs::copy(path, &target)?;
+    own.push((stamp, target));
+    let too_many = own.len().saturating_sub(KEEP_BACKUPS);
+    for (_, old) in &own[..too_many] {
+        let _ = std::fs::remove_file(old);
     }
     Ok(())
+}
+
+/// When a backup of show `stem` was made (ms since 1970); None when the file isn't one of its backups.
+/// Our names end in a time of 10 digits (seconds, older versions) or 13 (milliseconds).
+fn backup_time(stem: &str, file: &Path) -> Option<u128> {
+    let name = file.file_name()?.to_str()?;
+    let time = name.strip_prefix(stem)?.strip_prefix('-')?.strip_suffix(".sg")?;
+    if !time.bytes().all(|b| b.is_ascii_digit()) || !file.is_file() {
+        return None;
+    }
+    let n: u128 = time.parse().ok()?;
+    match time.len() {
+        10 => Some(n * 1000),
+        13 => Some(n),
+        _ => None,
+    }
 }

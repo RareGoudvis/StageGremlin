@@ -18,8 +18,9 @@
 //! USB dropout during the show: kira itself moves the running sound to the
 //! Windows default output when the device disappears (sounds keep their place).
 //! We mark the output as "not found", log it and tell the UI. As a safety net,
-//! if the sound has not moved on 1.5 s later, we rebuild the engine on the
-//! default output and restart what was playing at the positions we last saw.
+//! if the sound that should still play has not moved on 1.5 s later, we rebuild
+//! the engine on the default output and restart it where it was. What was stopped
+//! or ended meanwhile stays off, and a paused show stays paused.
 //!
 //! If no audio device works at all, the thread keeps retrying every 2 s. The UI
 //! still gets idle states so it does not freeze, and commands that need sound
@@ -32,6 +33,7 @@ use std::time::{Duration, Instant};
 
 use cueplay_engine::devices;
 use cueplay_engine::dsp::MeterReading;
+use cueplay_engine::player::RunningInfo;
 use cueplay_engine::kira::backend::cpal::cpal::ErrorKind;
 use cueplay_engine::kira::{AudioManagerSettings, DefaultBackend};
 use cueplay_engine::{Engine, EngineState, Show};
@@ -168,7 +170,34 @@ struct DropoutWatch {
     since: Instant,
     /// Running instance → position (after trim) at the moment of the dropout.
     positions: Vec<(u64, f64)>,
-    items: Vec<ResumeItem>,
+}
+
+/// What to do once the sound had time to carry on after a dropout.
+#[derive(Debug, PartialEq)]
+enum AfterDropout {
+    /// Paused: standing still says nothing. Look again after resume.
+    Wait,
+    /// Something moves, or nothing should play (any more).
+    Fine,
+    /// Sound that should play stands still.
+    Restart,
+}
+
+/// `before`: positions at the dropout. `now`: what the engine plays at this moment, so a cue that
+/// was stopped, panicked or finished since is not in it.
+fn after_dropout(before: &[(u64, f64)], now: &[RunningInfo], paused: bool) -> AfterDropout {
+    if paused {
+        return AfterDropout::Wait;
+    }
+    let mut live = now.iter().filter(|r| !r.stopping).peekable();
+    if live.peek().is_none() {
+        return AfterDropout::Fine;
+    }
+    let moved = live.any(|r| {
+        let was = before.iter().find(|(i, _)| *i == r.instance).map_or(0.0, |(_, p)| *p);
+        (r.position - was).abs() > 0.05
+    });
+    if moved { AfterDropout::Fine } else { AfterDropout::Restart }
 }
 
 /// Everything the engine thread keeps between loop turns.
@@ -186,6 +215,8 @@ struct Worker {
     force_default: bool,
     dropout: Option<DropoutWatch>,
     last_state: Option<EngineState>,
+    /// The standing-by cue of the engine we dropped (`Some(None)` = the show was over), for the next one.
+    playhead: Option<Option<String>>,
     shared: Shared,
     /// Last time we tried to create the engine or looked for the preferred device.
     last_attempt: Option<Instant>,
@@ -208,6 +239,7 @@ fn engine_loop(app: AppHandle, rx: Receiver<Msg>, preferred: Option<String>, sha
         force_default: false,
         dropout: None,
         last_state: None,
+        playhead: None,
         shared,
         last_attempt: None,
         last_error: None,
@@ -258,6 +290,9 @@ impl Worker {
         match Engine::new(settings, self.show.settings.limiter_ceiling_db) {
             Ok(mut engine) => {
                 engine.set_show(self.show.clone(), self.base_dir.clone());
+                if let Some(playhead) = self.playhead.take() {
+                    engine.set_playhead(playhead);
+                }
                 self.engine = Some(engine);
                 self.output_found = found;
                 self.last_error = None;
@@ -285,6 +320,10 @@ impl Worker {
     fn handle(&mut self, msg: Msg) {
         match msg {
             Msg::SetShow(show, base_dir) => {
+                // Another show was opened while there was no audio device: start at its top.
+                if !self.show.cues().any(|c| show.cue(&c.id).is_some()) {
+                    self.playhead = None;
+                }
                 self.show = show.clone();
                 self.base_dir = base_dir.clone();
                 if let Some(engine) = &mut self.engine {
@@ -295,6 +334,7 @@ impl Worker {
                 // An explicit choice from the operator: switch now.
                 self.preferred = preferred;
                 self.force_default = false;
+                self.dropout = None;
                 self.rebuild();
                 if self.engine.is_none() {
                     // Rebuild failed; still report the new wish to the UI.
@@ -353,12 +393,11 @@ impl Worker {
         self.publish_output();
 
         // Remember what was playing, to check in a moment that it still moves.
-        if let (Some(state), Some(engine)) = (&self.last_state, &self.engine) {
+        if let Some(state) = &self.last_state {
             if !state.running.is_empty() && was_preferred {
                 self.dropout = Some(DropoutWatch {
                     since: Instant::now(),
                     positions: state.running.iter().map(|r| (r.instance, r.position)).collect(),
-                    items: resume::snapshot(engine.show(), state).running,
                 });
             }
         }
@@ -367,20 +406,22 @@ impl Worker {
     /// Safety net after a dropout: if no running cue has moved on since, kira did
     /// not manage to carry on, so we rebuild on the default output and restart.
     fn check_dropout(&mut self) {
-        let Some(watch) = &self.dropout else { return };
+        let (Some(watch), Some(engine)) = (&mut self.dropout, &self.engine) else { return };
         if watch.since.elapsed() < DROPOUT_GRACE {
             return;
         }
-        let watch = self.dropout.take().unwrap();
-        let moved = self.last_state.as_ref().is_some_and(|s| {
-            s.running.iter().any(|r| watch.positions.iter().any(|(i, p)| *i == r.instance && (r.position - p).abs() > 0.05))
-        });
-        if moved {
-            return;
-        }
-        self.rebuild();
-        if let Some(engine) = &mut self.engine {
-            resume_items(engine, &watch.items, "rescue");
+        let running = engine.running();
+        match after_dropout(&watch.positions, &running, engine.is_paused()) {
+            AfterDropout::Wait => watch.since = Instant::now(),
+            AfterDropout::Fine => self.dropout = None,
+            AfterDropout::Restart => {
+                self.dropout = None;
+                let items = resume::snapshot(engine.show(), None, &running).running;
+                self.rebuild();
+                if let Some(engine) = &mut self.engine {
+                    resume_items(engine, &items, "rescue");
+                }
+            }
         }
     }
 
@@ -408,21 +449,21 @@ impl Worker {
 
     /// Replaces the engine with a fresh one (same show, same playhead).
     fn rebuild(&mut self) {
-        let playhead = self.engine.as_ref().and_then(|e| e.playhead().map(str::to_string));
+        // Kept in the worker: if no device opens now, a later engine still continues from here.
+        if let Some(e) = &self.engine {
+            self.playhead = Some(e.playhead().map(str::to_string));
+        }
         // Drop the old engine first so the audio device is free for the new one.
         self.engine = None;
         self.last_attempt = None;
         self.ensure_engine();
-        if let (Some(engine), Some(id)) = (&mut self.engine, playhead) {
-            engine.set_playhead(Some(id));
-        }
     }
 
     fn emit_state(&mut self) {
         let state = match &mut self.engine {
             Some(engine) => {
                 let state = engine.state();
-                *lock(&self.shared.snapshot) = resume::snapshot(engine.show(), &state);
+                *lock(&self.shared.snapshot) = resume::snapshot(engine.show(), state.playhead.as_deref(), &state.running);
                 state
             }
             // No device: send an empty state so meters fall back and timers clear.
@@ -430,7 +471,7 @@ impl Worker {
                 paused: false,
                 master_db: 0.0,
                 clock: self.idle_clock,
-                playhead: self.show.first_in_queue().map(|c| c.id.clone()),
+                playhead: self.playhead.clone().unwrap_or_else(|| self.show.first_in_queue().map(|c| c.id.clone())),
                 running: vec![],
                 pending: vec![],
                 meter: MeterReading::default(),
@@ -445,4 +486,29 @@ impl Worker {
 /// A poisoned lock (a thread panicked while holding it) still holds usable data.
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sound(instance: u64, position: f64, stopping: bool) -> RunningInfo {
+        RunningInfo {
+            instance, position, stopping,
+            cue_id: "a".into(), number: "1".into(), name: "A".into(), length: 60.0, remaining: 60.0 - position,
+            pass: 1, play_count: 1, under: false, vamping: false, attached: false, pad_id: None, duck_bg: false, next_marker: None,
+        }
+    }
+
+    #[test]
+    fn a_dropout_only_restarts_sound_that_should_still_play() {
+        use AfterDropout::*;
+        let before = [(1, 10.0)];
+        assert_eq!(after_dropout(&before, &[], false), Fine, "after Panic, a stop or its own end: stays silent");
+        assert_eq!(after_dropout(&before, &[sound(1, 10.0, true)], false), Fine, "fading out after Stop all");
+        assert_eq!(after_dropout(&before, &[sound(1, 10.0, false)], true), Wait, "a paused show stays paused");
+        assert_eq!(after_dropout(&before, &[sound(1, 11.4, false)], false), Fine, "carried on by itself");
+        assert_eq!(after_dropout(&before, &[sound(2, 0.6, false)], false), Fine, "a cue started since plays");
+        assert_eq!(after_dropout(&before, &[sound(1, 10.0, false)], false), Restart, "really stuck");
+    }
 }

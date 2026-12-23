@@ -1,6 +1,7 @@
 //! StageGremlin desktop shell: wires the audio engine to the React UI.
 //!
 //! - `engine_thread`: the one thread that owns and drives the audio engine
+//! - `close_guard`: ask before closing with unsaved work or during a show
 //! - `commands`: what the UI can call (contract: docs/ipc.md)
 //! - `portable`: keep all app data next to the .exe when `portable.txt` is there
 //! - `keep_awake`: no sleep or screen-off during a show
@@ -19,6 +20,7 @@
 
 mod audac;
 mod background;
+mod close_guard;
 mod commands;
 mod engine_thread;
 mod extensions;
@@ -55,6 +57,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(background::plugin())
         .manage(AnalysisCache::default())
+        .manage(close_guard::CloseGuard::default())
+        .on_window_event(close_guard::on_window_event)
         .setup(move |app| {
             let data_dir = match &portable_dir {
                 Some(dir) => dir.clone(),
@@ -151,6 +155,10 @@ pub fn run() {
             commands::file_exists,
             commands::show_in_folder,
             commands::window_fullscreen,
+            commands::file_times,
+            close_guard::window_ask_before_close,
+            close_guard::window_close_seen,
+            close_guard::window_close,
             commands::settings_get,
             commands::settings_set,
             background::bg_open,

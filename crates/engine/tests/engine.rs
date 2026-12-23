@@ -1,67 +1,10 @@
-use std::path::{Path, PathBuf};
+mod common;
+use common::*;
 
-use cueplay_engine::kira::backend::mock::{MockBackend, MockBackendSettings};
-use cueplay_engine::kira::AudioManagerSettings;
-use cueplay_engine::show::{self, Attach, Cue, Exclusive, Follow, Section, Show};
-use cueplay_engine::{analysis, Engine, GoResult};
+use std::path::Path;
 
-const RATE: u32 = 48_000;
-
-fn write_sine(path: &Path, secs: f32, amp: f32, rate: u32) {
-    let spec = hound::WavSpec { channels: 2, sample_rate: rate, bits_per_sample: 16, sample_format: hound::SampleFormat::Int };
-    let mut w = hound::WavWriter::create(path, spec).unwrap();
-    for i in 0..(secs * rate as f32) as u32 {
-        let s = (amp * (i as f32 * 2.0 * std::f32::consts::PI * 440.0 / rate as f32).sin() * i16::MAX as f32) as i16;
-        w.write_sample(s).unwrap();
-        w.write_sample(s).unwrap();
-    }
-    w.finalize().unwrap();
-}
-
-fn engine() -> Engine<MockBackend> {
-    let settings = AudioManagerSettings {
-        backend_settings: MockBackendSettings { sample_rate: RATE },
-        // One mock `process()` call renders exactly one 10 ms tick of audio.
-        internal_buffer_size: (RATE / 100) as usize,
-        ..Default::default()
-    };
-    Engine::new(settings, -1.0).unwrap()
-}
-
-/// Runs the mock audio thread for `secs` of audio, ticking the engine as the host would.
-/// Before each tick it waits until the loader thread has opened the files it was asked for:
-/// on a busy machine the loader can take longer than a tick, and the tests are about timing in the
-/// show, not about how fast this laptop opens a file. `tick(0.0)` collects the loader's results
-/// without moving the show's clock.
-fn run(e: &mut Engine<MockBackend>, secs: f64) {
-    let steps = (secs * 100.0) as usize; // 10 ms ticks
-    for _ in 0..steps {
-        let give_up = std::time::Instant::now() + std::time::Duration::from_secs(5);
-        while e.loader_busy() && std::time::Instant::now() < give_up {
-            std::thread::sleep(std::time::Duration::from_millis(1));
-            e.tick(0.0);
-        }
-        e.backend_mut().on_start_processing();
-        e.backend_mut().process();
-        // Streaming sounds decode on a background thread (kira's); give it a moment. 1 ms is plenty
-        // on a quiet machine and leaves room when the laptop is busy (e.g. during a release build).
-        std::thread::sleep(std::time::Duration::from_millis(1));
-        e.tick(0.01);
-    }
-}
-
-fn show_with(dir: &Path, cues: Vec<Cue>) -> (Show, PathBuf) {
-    let mut s = Show { sections: vec![Section { cues, ..Section::new("Act 1") }], ..Default::default() };
-    s.settings.double_go_ms = 0;
-    s.renumber();
-    (s, dir.to_path_buf())
-}
-
-fn cue(dir: &Path, name: &str, secs: f32) -> Cue {
-    let p = dir.join(format!("{name}.wav"));
-    write_sine(&p, secs, 0.3, RATE);
-    Cue::from_file(&p)
-}
+use cueplay_engine::show::{self, Attach, Cue, Exclusive, Follow};
+use cueplay_engine::{analysis, GoResult};
 
 #[test]
 fn go_walks_the_playhead_and_skips_attached_cues() {
@@ -196,8 +139,8 @@ fn analysis_measures_loudness_and_norm_gain_respects_peak_cap() {
     write_sine(&p, 5.0, 0.5, 48_000);
     let a = analysis::analyze(&p).unwrap();
     // A 440 Hz sine at 0.5 (−6 dBFS) in stereo measures about −6 LUFS (K-weighting adds ~0 dB at 440 Hz, stereo +3).
-    assert!((a.loudness.lufs - -6.0).abs() < 1.5, "lufs {}", a.loudness.lufs);
-    assert!((a.loudness.true_peak_db - -6.0).abs() < 0.5, "tp {}", a.loudness.true_peak_db);
+    assert!((a.loudness.lufs.unwrap() - -6.0).abs() < 1.5, "lufs {:?}", a.loudness.lufs);
+    assert!((a.loudness.true_peak_db.unwrap() - -6.0).abs() < 0.5, "tp {:?}", a.loudness.true_peak_db);
     assert!((a.loudness.duration - 5.0).abs() < 0.01);
     assert_eq!(a.waveform.len(), analysis::WAVEFORM_POINTS);
 
@@ -206,7 +149,7 @@ fn analysis_measures_loudness_and_norm_gain_respects_peak_cap() {
     assert!(g.gain_db < 0.0 && !g.peak_limited, "loud tone is turned down");
 
     // Quiet track with one loud hit: the cap wins.
-    let quiet = show::Loudness { lufs: -30.0, true_peak_db: -3.0, lra: 5.0, duration: 60.0 };
+    let quiet = show::Loudness { lufs: Some(-30.0), true_peak_db: Some(-3.0), lra: 5.0, duration: 60.0, file_ms: None };
     let g = show::norm_gain(&quiet, &settings);
     assert!(g.peak_limited);
     assert!((g.gain_db - 2.0).abs() < 1e-9);

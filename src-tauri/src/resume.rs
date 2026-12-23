@@ -2,8 +2,8 @@
 //! to pick up where it was (same show, same playhead, running cues at their spot).
 //!
 //! How: while the UI is in Run, a small background thread writes `resume.json`
-//! in the data folder once a second (only when something plays or the playhead
-//! moved). A clean exit deletes it. So if the file is there at start-up, the last
+//! in the data folder once a second (only when something plays or something
+//! changed, silence included). A clean exit deletes it. So if the file is there at start-up, the last
 //! session ended badly while in Run.
 //!
 //! The engine thread never writes files (that could disturb audio timing); it only
@@ -15,7 +15,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use cueplay_engine::show::Cue;
-use cueplay_engine::{EngineState, Show};
+use cueplay_engine::player::RunningInfo;
+use cueplay_engine::Show;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
@@ -49,7 +50,7 @@ pub struct ResumeInfo {
 }
 
 /// What the engine thread shares ~30 times a second: enough to resume from.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Snapshot {
     pub playhead: Option<String>,
     pub running: Vec<ResumeItem>,
@@ -62,9 +63,8 @@ pub fn find_cue(show: &Show, id: &str) -> Option<Cue> {
 
 /// Turns the engine's state into resume items. The engine reports positions
 /// after trim; resuming needs the position in the file, so we add the trim back.
-pub fn snapshot(show: &Show, state: &EngineState) -> Snapshot {
-    let running = state
-        .running
+pub fn snapshot(show: &Show, playhead: Option<&str>, running: &[RunningInfo]) -> Snapshot {
+    let running = running
         .iter()
         .filter(|r| !r.stopping)
         .map(|r| {
@@ -72,7 +72,7 @@ pub fn snapshot(show: &Show, state: &EngineState) -> Snapshot {
             ResumeItem { cue_id: r.cue_id.clone(), name: r.name.clone(), position: trim_in + r.position }
         })
         .collect();
-    Snapshot { playhead: state.playhead.clone(), running }
+    Snapshot { playhead: playhead.map(str::to_string), running }
 }
 
 #[derive(Default)]
@@ -126,37 +126,43 @@ impl ResumeState {
     }
 
     fn writer_loop(&self, latest: Arc<Mutex<Snapshot>>) {
-        let mut written: Option<Snapshot> = None;
+        let mut written = None;
         loop {
             std::thread::sleep(Duration::from_secs(1));
             if self.exiting.load(Ordering::SeqCst) {
                 return;
             }
-            let (show_path, mode) = {
-                let s = lock(&self.session);
-                (s.show_path.clone(), s.mode)
-            };
-            let Some(show_path) = show_path.filter(|_| mode == Mode::Run) else {
-                // Left Run (or the show is unsaved): nothing to resume.
-                if written.take().is_some() {
-                    let _ = std::fs::remove_file(&self.path);
-                }
-                continue;
-            };
             let snap = lock(&latest).clone();
-            let playhead_moved = written.as_ref().is_none_or(|w| w.playhead != snap.playhead);
-            if snap.running.is_empty() && !playhead_moved {
-                continue;
+            self.write_if_changed(&mut written, snap);
+        }
+    }
+
+    /// `written`: the show and snapshot now in the file.
+    fn write_if_changed(&self, written: &mut Option<(String, Snapshot)>, snap: Snapshot) {
+        let (show_path, mode) = {
+            let s = lock(&self.session);
+            (s.show_path.clone(), s.mode)
+        };
+        let Some(show_path) = show_path.filter(|_| mode == Mode::Run) else {
+            // Left Run (or the show is unsaved): nothing to resume.
+            if written.take().is_some() {
+                let _ = std::fs::remove_file(&self.path);
             }
-            let info = ResumeInfo {
-                show_path,
-                playhead: snap.playhead.clone(),
-                running: snap.running.clone(),
-                saved_at_ms: SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0),
-            };
-            if write_atomic(&self.path, &info).is_ok() {
-                written = Some(snap);
-            }
+            return;
+        };
+        let now = (show_path, snap);
+        // Going silent is a change too: otherwise a song that was stopped would be offered again.
+        if written.as_ref() == Some(&now) {
+            return;
+        }
+        let info = ResumeInfo {
+            show_path: now.0.clone(),
+            playhead: now.1.playhead.clone(),
+            running: now.1.running.clone(),
+            saved_at_ms: SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0),
+        };
+        if write_atomic(&self.path, &info).is_ok() {
+            *written = Some(now);
         }
     }
 }
@@ -171,4 +177,39 @@ fn write_atomic(path: &Path, info: &ResumeInfo) -> std::io::Result<()> {
 /// A poisoned lock (a thread panicked while holding it) still holds usable data.
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn snap(playhead: Option<&str>, playing: &[&str]) -> Snapshot {
+        let running = playing.iter().map(|id| ResumeItem { cue_id: id.to_string(), name: String::new(), position: 15.0 }).collect();
+        Snapshot { playhead: playhead.map(str::to_string), running }
+    }
+
+    #[test]
+    fn silence_the_end_of_the_show_and_another_show_all_replace_the_file() {
+        let dir = std::env::temp_dir().join(format!("sg-resume-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let state = ResumeState::new(&dir);
+        // What the next start would offer: (show, standing by, how many sounds).
+        let offered = || ResumeState::new(&dir).previous().map(|i| (i.show_path, i.playhead, i.running.len()));
+        let mut written = None;
+
+        state.set_session(Some("a.sg".into()), Mode::Run);
+        state.write_if_changed(&mut written, snap(Some("next"), &["intro"]));
+        assert_eq!(offered(), Some(("a.sg".into(), Some("next".into()), 1)));
+        state.write_if_changed(&mut written, snap(Some("next"), &[]));
+        assert_eq!(offered(), Some(("a.sg".into(), Some("next".into()), 0)), "stopped: not offered again");
+        state.write_if_changed(&mut written, snap(None, &[]));
+        assert_eq!(offered(), Some(("a.sg".into(), None, 0)), "the end of the show");
+        state.set_session(Some("b.sg".into()), Mode::Run);
+        state.write_if_changed(&mut written, snap(None, &[]));
+        assert_eq!(offered().unwrap().0, "b.sg");
+        state.set_session(Some("b.sg".into()), Mode::Build);
+        state.write_if_changed(&mut written, snap(None, &[]));
+        assert_eq!(offered(), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

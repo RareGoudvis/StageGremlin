@@ -311,9 +311,10 @@ pub async fn show_save(path: String, show: Show, from_dir: Option<String>) -> Re
     .await
 }
 
-/// Zips the show file (.sg, or an older .cueplay) and its media/ folder (not backups/) into `dest`.
+/// Zips the show file (.sg, or an older .cueplay) and the sound it uses into `dest`.
+/// Returns the files the show uses that could not be included (empty = complete).
 #[tauri::command]
-pub async fn show_export_zip(show_path: String, dest: String) -> Result<(), String> {
+pub async fn show_export_zip(show_path: String, dest: String) -> Result<Vec<String>, String> {
     blocking(move || files::export_zip(Path::new(&show_path), Path::new(&dest))).await
 }
 
@@ -343,6 +344,13 @@ pub async fn window_fullscreen(app: AppHandle, on: bool) -> Result<(), String> {
     win.set_fullscreen(on).map_err(|e| e.to_string())?;
     // The keyboard stays with the show: Space must be GO and Esc must work.
     win.set_focus().map_err(|e| e.to_string())
+}
+
+/// For each path: when the file was last changed (ms since 1970); null = there is no such file.
+/// The UI compares it with the time in a cue's measurement, to see that a file was replaced.
+#[tauri::command]
+pub async fn file_times(paths: Vec<String>) -> Result<Vec<Option<u64>>, String> {
+    blocking(move || Ok(paths.iter().map(|p| analysis::file_ms(Path::new(p))).collect())).await
 }
 
 // ---- UI settings (per machine) ----
