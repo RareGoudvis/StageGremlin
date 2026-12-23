@@ -45,9 +45,10 @@ pub fn run(e: &mut Engine<MockBackend>, secs: f64) {
         }
         e.backend_mut().on_start_processing();
         e.backend_mut().process();
-        // Streaming sounds decode on a background thread (kira's); give it a moment. 1 ms is plenty
-        // on a quiet machine and leaves room when the laptop is busy (e.g. during a release build).
-        std::thread::sleep(std::time::Duration::from_millis(1));
+        // At the speed of a real sound card. Streaming sounds decode on a background thread (kira's);
+        // with a faster clock, a decoder that needs 20 ms to wake up looks like a gap of 0.2 s, and the
+        // tests fail now and then on a busy laptop. The tests run side by side, so this costs seconds.
+        std::thread::sleep(std::time::Duration::from_millis(10));
         e.tick(0.01);
     }
 }
