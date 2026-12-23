@@ -45,7 +45,7 @@ body { background: #000; overflow: hidden; }
   font-family: 'Archivo Variable', system-ui, sans-serif;
   font-size: 14px;
   position: relative;
-  overflow: hidden;
+  overflow: clip; /* not hidden: that can still be scrolled by code, and then the top bar is gone */
   user-select: none;
 }
 
@@ -161,17 +161,50 @@ input[type=checkbox] { accent-color: var(--acc); width: 18px; height: 18px; marg
 .topbar svg { flex: none; }
 .topbar[data-fold~="1"] :is(.tb-logo-text, .tb-settings-label) { display: none !important; }
 .topbar[data-fold~="2"] :is(.tb-clock, .tb-mode-num) { display: none !important; }
-.topbar[data-fold~="3"] .tb-file { max-width: 200px !important; }
-.topbar[data-fold~="4"] :is(.tb-bg-label, .tb-master-label) { display: none !important; }
-.topbar[data-fold~="5"] .tb-output-name { display: none !important; }
-.topbar[data-fold~="6"] .tb-mode-label-bg { display: none !important; }
-.topbar[data-fold~="7"] { gap: 8px !important; --meter-w: 80px; }
+.topbar[data-fold~="3"] :is(.tb-bg-label, .tb-master-label) { display: none !important; }
+.topbar[data-fold~="4"] .tb-output-name { display: none !important; }
+.topbar[data-fold~="5"] .tb-mode-label-bg { display: none !important; }
+.topbar[data-fold~="6"] { gap: 8px !important; --meter-w: 80px; }
+.topbar[data-fold~="7"] .tb-file { max-width: 200px !important; } /* the show's name gives way late */
 .topbar[data-fold~="8"] .tb-file { max-width: 150px !important; }
 .topbar[data-fold~="8"] nav button { padding: 0 9px !important; }
 /* Last resort (a small window at the largest UI size): the numbers go, the bars stay. */
 .topbar[data-fold~="9"] :is(.tb-meter-text, .tb-master-text, .tb-full) { display: none !important; }
 .topbar[data-fold~="9"] .tb-file { max-width: 115px !important; }
 .topbar[data-fold~="9"] nav button { padding: 0 5px !important; }
+
+/* Run, up next: a row's buttons only on the row in question, so the names have the room. */
+.row-do { display: none; align-items: center; gap: 10px; flex: none; }
+.upnext:is(:hover, [data-on]) .row-do { display: flex; }
+/* A narrow list (small screen, large UI size): four buttons would push the name out. So pointing shows nothing,
+   and the picked row gets its buttons on a line of their own. Standby has only two: they fit a while longer. */
+.row-do { flex-wrap: wrap; } /* the very narrowest: a second line rather than a button half gone */
+.upnext-list { container-type: inline-size; }
+@container (max-width: 700px) {
+  .upnext:hover:not([data-on]) .row-do { display: none; }
+  .upnext[data-on]:not([data-standby]) { flex-wrap: wrap; }
+  .upnext[data-on]:not([data-standby]) .row-do { flex-basis: 100%; justify-content: flex-end; }
+}
+@container (max-width: 520px) {
+  /* Every pixel for the name: the green line already says which one is on standby. */
+  .upnext-state { display: none; }
+  .upnext-no { width: 30px !important; }
+  .upnext-name { font-size: 17px !important; }
+  .upnext[data-standby] { flex-wrap: wrap; }
+  .upnext[data-standby] .row-do { flex-basis: 100%; justify-content: flex-end; }
+}
+[data-mode="run"] .k { font-size: 12.5px; }
+/* Little height (small screen, large UI size): what plays now gets tighter, so what's next stays in sight. */
+.run-mid { container: run-mid / size; }
+@container run-mid (max-height: 540px) {
+  .np { padding: 8px 14px !important; gap: 6px !important; }
+  .np-no { font-size: 24px !important; }
+  .np-name { font-size: 30px !important; }
+  .np-clock { font-size: 44px !important; }
+  .np-notes[data-empty] { display: none !important; }
+  .np .paused-text { font-size: 24px !important; padding: 8px 16px !important; }
+  .np-note { font-size: 15px !important; -webkit-line-clamp: 2 !important; }
+}
 
 /* Run: dialogs open inside an area of the show screen (see RunDialogHost.tsx), not over GO/STOP/PANIC. */
 .run-host { position: absolute; inset: 0; pointer-events: none; }

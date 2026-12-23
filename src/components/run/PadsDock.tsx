@@ -45,7 +45,7 @@ export function PadsDock() {
               <span className="mono" style={{ fontSize: 13, fontWeight: 600, padding: "1px 6px", borderRadius: 5, background: on ? "rgba(0,0,0,.18)" : "var(--p3)" }}>{p.hotkey || "–"}</span>
               {p.mode !== "oneShot" && <span className="k" style={{ fontSize: 9.5, color: on ? "var(--oncue)" : "var(--mute)" }}>{p.mode === "loop" ? t("r.pads.loop") : t("r.pads.toggle")}</span>}
             </span>
-            <span className="clamp1" style={{ fontSize: 14, fontWeight: 700 }}>{p.cue.name}</span>
+            <span className="clamp1" style={{ fontSize: 15.5, fontWeight: 700 }}>{p.cue.name}</span>
           </button>
         );
       })}

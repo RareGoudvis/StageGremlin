@@ -41,7 +41,8 @@ export function TopBar({ preflightOk }: { preflightOk: boolean }) {
       <div style={{ flex: 1 }} />
       <OutputChip />
       <WallClock />
-      <MasterMeter />
+      {/* The numbers matter when sound goes to the hall: not while editing. */}
+      <MasterMeter numbers={mode === "run" || mode === "preflight"} />
       <MasterFader />
       {/* Run has its own background dock and the booth menu; Build and Preflight get the background pill. */}
       {mode === "run" ? <BoothMenu /> : mode !== "background" && <BackgroundButton />}

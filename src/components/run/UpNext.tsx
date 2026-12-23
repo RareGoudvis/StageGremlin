@@ -84,7 +84,7 @@ export function UpNext({ playhead, selectedId, onSelect, search, setSearch, sear
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px 8px 14px", borderBottom: "1px solid var(--line)", minHeight: 50 }}>
         <span className="k" style={{ color: "var(--text)" }}>{t("run.upNext")} · {rows.length}</span>
         {inHall && <span className="tag tag-red" title={t("r.next.sameDevice")}>{t("r.previewInHall")}</span>}
-        <span className="mono" style={{ fontSize: 12, color: "var(--mute)" }}>{t("r.next.toGo", { t: fmtTime(total) })}</span>
+        <span className="mono" style={{ fontSize: 14, color: "var(--dim)" }}>{t("r.next.toGo", { t: fmtTime(total) })}</span>
         <span style={{ flex: 1 }} />
         {searchOpen ? (
           <label style={{ display: "flex", alignItems: "center", gap: 6, background: "var(--p2)", borderRadius: 8, padding: "0 10px", height: 34, width: 260, outline: "2px solid var(--acc)", color: "var(--dim)" }}>
@@ -105,7 +105,7 @@ export function UpNext({ playhead, selectedId, onSelect, search, setSearch, sear
           <span className="mono" style={{ fontSize: 11.5, color: "var(--mute)", display: "flex", alignItems: "center", gap: 6 }}><Search /> Ctrl+K · ↑/↓</span>
         )}
       </div>
-      <div ref={listRef} className="scroll" style={{ flex: 1, minHeight: 0, padding: 6 }}>
+      <div ref={listRef} className="scroll upnext-list" style={{ flex: 1, minHeight: 0, padding: 6 }}>
         {played.length > 0 && (
           <button className="b" tabIndex={-1} aria-expanded={showPlayed} onClick={() => setShowPlayed(!showPlayed)} title={t("r.next.playedHint")}
             style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 10, background: "transparent", color: "var(--dim)", fontSize: 13, fontWeight: 700, textAlign: "left" }}>
@@ -128,6 +128,10 @@ export function UpNext({ playhead, selectedId, onSelect, search, setSearch, sear
               {header && <div className="cond" style={{ fontSize: 12, fontWeight: 800, letterSpacing: ".12em", color: "var(--acc)", padding: "10px 10px 4px", textTransform: "uppercase" }}>{header}</div>}
               <div
                 data-upnext={c.id}
+                className="upnext"
+                // Its buttons show on the row you point at or picked, on standby, and while it previews (styles.css).
+                data-standby={standby || undefined}
+                data-on={standby || selected || previewId === c.id || undefined}
                 onClick={() => onSelect(c.id)}
                 onContextMenu={(e) => { onSelect(c.id); openMenu(e, upNextMenu(c, playhead)); }}
                 style={{
@@ -136,15 +140,15 @@ export function UpNext({ playhead, selectedId, onSelect, search, setSearch, sear
                   boxShadow: standby ? "inset 0 0 0 1px var(--acc)" : selected ? "inset 0 0 0 1px var(--hl)" : "none",
                 }}
               >
-                <span className="k" style={{ width: 58, color: standby ? "var(--acc)" : undefined }}>{standby ? t("run.standby") : isPlayed ? t("r.next.playedTag") : i === 1 && !search ? t("run.then") : ""}</span>
-                <span className="mono" style={{ fontSize: 17, fontWeight: 600, width: 40 }}>{c.number}</span>
+                <span className="upnext-state k" style={{ width: 62, flex: "none", color: standby ? "var(--acc)" : undefined }}>{standby ? t("run.standby") : isPlayed ? t("r.next.playedTag") : i === 1 && !search ? t("run.then") : ""}</span>
+                <span className="upnext-no mono" style={{ fontSize: 19, fontWeight: 600, width: 44 }}>{c.number}</span>
                 <span style={{ width: 4, alignSelf: "stretch", borderRadius: 2, background: c.color ?? "var(--line)" }} />
                 <span style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0, gap: 1 }}>
-                  <span className="clamp1" style={{ fontSize: 17, fontWeight: 700 }}>{c.name}</span>
-                  <span className="clamp1" style={{ fontSize: 13.5, color: c.notes.sound ? "var(--ambtx)" : "var(--mute)" }}>
+                  <span className="clamp1 upnext-name" style={{ fontSize: 19, fontWeight: 700 }}>{c.name}</span>
+                  <span className="clamp1" style={{ fontSize: 15.5, color: c.notes.sound ? "var(--ambtx)" : "var(--mute)" }}>
                     {c.notes.sound || "—"}{kids.length ? t("r.next.fires", { list: kids.map((k) => k.number).join(", ") }) : ""}
                   </span>
-                  {c.notes.lx && <span className="clamp1" style={{ fontSize: 12.5, color: "var(--lx)" }}>LX · {c.notes.lx}</span>}
+                  {c.notes.lx && <span className="clamp1" style={{ fontSize: 14.5, color: "var(--lx)" }}>LX · {c.notes.lx}</span>}
                   {rehearsal && (
                     <span style={{ display: "flex", gap: 4, flexWrap: "wrap", marginTop: 3 }}>
                       <span className="k" style={{ fontSize: 9.5, alignSelf: "center" }}>{t("r.next.startFrom")}</span>
@@ -157,12 +161,13 @@ export function UpNext({ playhead, selectedId, onSelect, search, setSearch, sear
                     </span>
                   )}
                 </span>
-                <span className="mono" style={{ fontSize: 13, color: "var(--dim)", textAlign: "right", width: 64 }}>
+                <span className="mono" style={{ fontSize: 16, color: "var(--dim)", textAlign: "right", width: 64, flex: "none" }}>
                   {len != null ? fmtTime(len) : "–:––"}
-                  {c.playCount !== 1 && <span style={{ display: "block", fontSize: 11, color: "var(--cy)" }}>{c.playCount === 0 ? t("r.next.loop") : `×${c.playCount}`}</span>}
-                  {measured[c.id] !== undefined && <span style={{ display: "block", fontSize: 11, color: "var(--amb)" }} title={t("r.next.measured")}>{t("r.next.reh", { t: fmtTime(measured[c.id]) })}</span>}
+                  {c.playCount !== 1 && <span style={{ display: "block", fontSize: 13, color: "var(--cy)" }}>{c.playCount === 0 ? t("r.next.loop") : `×${c.playCount}`}</span>}
+                  {measured[c.id] !== undefined && <span style={{ display: "block", fontSize: 13, color: "var(--amb)" }} title={t("r.next.measured")}>{t("r.next.reh", { t: fmtTime(measured[c.id]) })}</span>}
                   {c.swappedFrom && <span style={{ display: "block", fontSize: 10.5, color: "var(--amb)", fontWeight: 600 }}>{t("r.swapped")}</span>}
                 </span>
+                <span className="row-do">
                 <button className="b btn btn-icon" tabIndex={-1} aria-label={t("r.next.previewAria")} title={t("r.next.previewTitle")}
                   onClick={(e) => { e.stopPropagation(); previewToggle(c); }}
                   style={{ height: 34, width: 34, background: previewId === c.id ? "var(--st)" : "var(--p3)", color: previewId === c.id ? "var(--bg)" : "var(--st)", fontWeight: 800 }}>
@@ -175,6 +180,7 @@ export function UpNext({ playhead, selectedId, onSelect, search, setSearch, sear
                     {playhead && <button className="b btn" tabIndex={-1} onClick={(e) => { e.stopPropagation(); void makeNext(c.id, playhead); }} style={{ height: 34, color: "var(--acc)", fontWeight: 700 }} title={t("r.next.makeNextTitle")}>{t("run.makeNext")}</button>}
                   </>
                 )}
+                </span>
               </div>
             </div>
           );

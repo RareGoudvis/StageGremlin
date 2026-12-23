@@ -167,13 +167,13 @@ export function RunView() {
   return (
     <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
     <RehearsalStrip />
-    <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "240px minmax(0, 1fr) 400px", gap: 12, padding: "10px 14px 12px", position: "relative" }}>
+    <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: "clamp(150px, 18%, 240px) minmax(0, 1fr) 400px", gap: 12, padding: "10px 14px 12px", position: "relative" }}>
       {/* Bigger dialogs (Swap, Settings) open over the rail + middle; the GO column stays free. */}
       <div style={{ position: "absolute", top: 10, left: 14, bottom: 12, right: 14 + 400 + 12, pointerEvents: "none", zIndex: 60 }}>
         <RunDialogArea name="main" />
       </div>
       <SectionRail focusCueId={run?.cueId ?? playhead} />
-      <div style={{ display: "flex", flexDirection: "column", gap: 10, minHeight: 0 }}>
+      <div className="run-mid" style={{ display: "flex", flexDirection: "column", gap: 10, minHeight: 0 }}>
         <NowPlaying run={run} standbyId={playhead} onFocus={setFocusInstance} />
         {/* Small dialogs (Make next) open over the up-next list only. */}
         <div style={{ position: "relative", flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>

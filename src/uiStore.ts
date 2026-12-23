@@ -67,9 +67,9 @@ function loadBooth(): Booth {
 
 function loadBinOpen(): boolean {
   try {
-    return localStorage.getItem("cueplay.bin") !== "closed";
+    return localStorage.getItem("cueplay.bin") === "open"; // closed until someone opens it
   } catch {
-    return true;
+    return false;
   }
 }
 

@@ -99,6 +99,8 @@ explorer /select, WebView2 data dir, yt-dlp/ffmpeg) compiles but is untested.
   Settings › Schedule › What happened. Proven with YouTube; Spotify signed in is untested.
 - Closing with unsaved changes or in Run asks first (`close_guard.rs`, `closeGuard.ts`). Overlapping schedule times: the
   latest start decides per zone, then the earlier one gets it back (`scheduleOwners.ts`).
+- Run at small sizes: Up next (`.upnext-list`) and Now playing (`.run-mid`) adapt with container queries in styles.css. A row's buttons show
+  only on the row pointed at / picked / on standby. The top bar shows LUFS + GR in Preflight and Run only. The Media list starts closed.
 - Top bar: `useTopBarFold` measures the bar and folds parts away until everything fits. New item in the bar = check 1100 px at 130%.
 - Browser mode (no Tauri): real sound through Web Audio (`src/lib/webAudioEngine.ts`); YouTube/background simulated.
 

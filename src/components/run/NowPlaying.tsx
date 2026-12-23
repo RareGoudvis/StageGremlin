@@ -34,7 +34,7 @@ export function NowPlaying({ run, standbyId, onFocus }: {
   const frac = run && run.length > 0 ? run.position / run.length : 0;
 
   return (
-    <section aria-label={t("run.nowPlaying")} onContextMenu={(e) => run && openMenu(e, nowPlayingMenu(run))} style={{ position: "relative",
+    <section className="np" aria-label={t("run.nowPlaying")} onContextMenu={(e) => run && openMenu(e, nowPlayingMenu(run))} style={{ position: "relative",
       flex: "none", borderRadius: 16, background: "var(--p1)", border: `1px solid ${run ? "var(--acc)" : "var(--line)"}`,
       padding: "14px 18px", display: "flex", flexDirection: "column", gap: 10,
     }}>
@@ -42,7 +42,7 @@ export function NowPlaying({ run, standbyId, onFocus }: {
       <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", minHeight: 34 }}>
         <span className="k" style={{ color: run ? "var(--acc)" : "var(--mute)" }}>{run ? t("run.nowPlaying") : t("run.silence")}</span>
         {run && (
-          <span className="mono" style={{ fontSize: 13, color: "var(--dim)" }}>
+          <span className="mono" style={{ fontSize: 15, color: "var(--dim)" }}>
             {run.playCount === 0 ? t("r.np.loopPass", { n: run.pass }) : t("r.np.pass", { n: run.pass, of: run.playCount })}
           </span>
         )}
@@ -72,8 +72,8 @@ export function NowPlaying({ run, standbyId, onFocus }: {
       </div>
 
       <div style={{ display: "flex", alignItems: "baseline", gap: 16, minWidth: 0 }}>
-        <span className="mono" style={{ fontSize: 34, fontWeight: 600, color: "var(--acc)" }}>{cue?.number ?? "—"}</span>
-        <span className="cond clamp1" style={{ fontSize: 42, fontWeight: 800, lineHeight: 1.05, flex: 1 }}>{cue?.name ?? t("run.endOfShow")}</span>
+        <span className="mono np-no" style={{ fontSize: 34, fontWeight: 600, color: "var(--acc)" }}>{cue?.number ?? "—"}</span>
+        <span className="cond clamp1 np-name" style={{ fontSize: 42, fontWeight: 800, lineHeight: 1.05, flex: 1 }}>{cue?.name ?? t("run.endOfShow")}</span>
         {cue && (
           <button className="b btn" tabIndex={-1} onClick={() => useUi.getState().openDialog({ kind: "swap", cueId: cue.id })} style={{ height: 30, color: "var(--redtx)", alignSelf: "center" }} title={t("r.swapTitle")}>{t("r.np.swapBtn")}</button>
         )}
@@ -82,10 +82,10 @@ export function NowPlaying({ run, standbyId, onFocus }: {
       {run && (
         <>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 18, flexWrap: "wrap" }}>
-            <span className="mono" style={{ fontSize: 64, fontWeight: 600, lineHeight: 0.9, color: warn ? "var(--amb)" : "var(--text)" }}>
+            <span className="mono np-clock" style={{ fontSize: 64, fontWeight: 600, lineHeight: 0.9, color: warn ? "var(--amb)" : "var(--text)" }}>
               −{fmtTime(run.remaining)}
             </span>
-            <span className="mono" style={{ fontSize: 16, color: "var(--dim)", paddingBottom: 4 }}>
+            <span className="mono" style={{ fontSize: 18, color: "var(--dim)", paddingBottom: 4 }}>
               {fmtTime(run.position)} / {fmtTime(run.length)}
             </span>
             {run.nextMarker && (
@@ -109,7 +109,7 @@ export function NowPlaying({ run, standbyId, onFocus }: {
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
           {others.length > 1 && <span className="k">{t("r.np.alsoPlaying")}</span>}
           {others.length > 1 && others.filter((o) => o.instance !== run?.instance).map((o) => (
-            <button key={o.instance} className="b btn" onClick={() => onFocus(o.instance)} style={{ height: 28, fontSize: 12.5 }} title={t("r.np.showInCard")}>
+            <button key={o.instance} className="b btn" onClick={() => onFocus(o.instance)} style={{ height: 30, fontSize: 14 }} title={t("r.np.showInCard")}>
               <span className="mono">{o.number}</span> {o.name} <span className="mono" style={{ color: "var(--dim)" }}>−{fmtTime(o.remaining)}</span>
             </button>
           ))}
@@ -117,7 +117,7 @@ export function NowPlaying({ run, standbyId, onFocus }: {
           {pending.map((p, i) => {
             const c = findCue(show, p.cueId);
             return (
-              <span key={i} className="mono" style={{ fontSize: 12.5, padding: "4px 8px", borderRadius: 6, background: "var(--p3)", color: "var(--acc)" }}>
+              <span key={i} className="mono" style={{ fontSize: 14, padding: "4px 8px", borderRadius: 6, background: "var(--p3)", color: "var(--acc)" }}>
                 {t(p.kind === "preWait" ? "r.np.preWaitIn" : "r.np.pendingIn", { n: c?.number ?? "", t: fmtTime(p.inSecs) })}
               </span>
             );
@@ -136,11 +136,11 @@ function Notes({ cue }: { cue: Cue }) {
     [t("r.notes.stage"), cue.notes.stage, "var(--st)"],
   ];
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
+    <div className="np-notes" data-empty={items.every((i) => !i[1]) || undefined} style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
       {items.map(([label, text, color]) => (
         <div key={label} style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
           <span className="k" style={{ color }}>{label}</span>
-          <span style={{ fontSize: 15, lineHeight: 1.3, color: text ? color : "var(--mute)", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
+          <span className="np-note" style={{ fontSize: 17, lineHeight: 1.3, color: text ? color : "var(--mute)", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
             {text || "—"}
           </span>
         </div>

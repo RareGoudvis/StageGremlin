@@ -13,7 +13,8 @@ const CLIP_LATCH_MS = 2000;
 /** 0..1 position on the meter for a dB value. */
 const pos = (db: number) => Math.max(0, Math.min(1, (db - FLOOR_DB) / -FLOOR_DB));
 
-export function MasterMeter() {
+/** `numbers`: also the loudness and the limiter; without them only the bars and the clip light. */
+export function MasterMeter({ numbers = true }: { numbers?: boolean }) {
   const meter = useEngine((s) => s.state?.meter);
   const t = useT();
   const hold = useRef({ l: FLOOR_DB, r: FLOOR_DB, lAt: 0, rAt: 0, clipAt: 0 });
@@ -55,7 +56,7 @@ export function MasterMeter() {
         {bar(dbL, h.l, "L")}
         {bar(dbR, h.r, "R")}
       </div>
-      <div className="tb-meter-text" style={{ display: "flex", flexDirection: "column", gap: 1, alignItems: "flex-start", width: 74 }}>
+      <div className="tb-meter-text" style={{ display: "flex", flexDirection: "column", gap: 1, alignItems: "flex-start", width: numbers ? 74 : undefined }}>
         <span
           className="mono"
           style={{
@@ -65,12 +66,14 @@ export function MasterMeter() {
         >
           CLIP
         </span>
+        {numbers && <>
         <span className="mono" title={t("m.meter.lufs")} style={{ fontSize: 10.5, color: lufsS !== null && lufsS > -10 ? "var(--amb)" : "var(--dim)" }}>
           {lufsS !== null && lufsS > -70 ? `${lufsS.toFixed(1)} LUFS` : "– LUFS"}
         </span>
         <span className="mono" title={t("m.meter.gr")} style={{ fontSize: 10.5, color: gr > 0.5 ? "var(--amb)" : "var(--mute)" }}>
           GR {gr > 0.05 ? "−" + gr.toFixed(1) : "0.0"}
         </span>
+        </>}
       </div>
     </div>
   );

@@ -30,8 +30,8 @@ export function SectionRail({ focusCueId }: { focusCueId: string | null }) {
         if (!open) {
           return (
             <div key={sec.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "9px 10px", borderRadius: 8, background: done ? "var(--p1)" : "var(--p2)", color: done ? "var(--mute)" : "var(--text)" }}>
-              <span className="cond clamp1" style={{ flex: 1, fontSize: 13, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase" }}>{sec.name}</span>
-              <span className="mono" style={{ fontSize: 11, color: "var(--mute)" }}>{done ? t("r.rail.done") : `${cues.length} · ${fmtTime(len)}`}</span>
+              <span className="cond clamp1" style={{ flex: 1, fontSize: 14.5, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase" }}>{sec.name}</span>
+              <span className="mono" style={{ fontSize: 13, color: "var(--mute)" }}>{done ? t("r.rail.done") : `${cues.length} · ${fmtTime(len)}`}</span>
             </div>
           );
         }
@@ -39,7 +39,7 @@ export function SectionRail({ focusCueId }: { focusCueId: string | null }) {
           <div key={sec.id} style={{ display: "flex", flexDirection: "column", gap: 2, padding: 6, borderRadius: 10, background: "var(--p1)", boxShadow: "inset 0 0 0 1px var(--hl)" }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 4px 6px" }}>
               <span className="cond clamp1" style={{ flex: 1, fontSize: 14, fontWeight: 800, letterSpacing: ".08em", textTransform: "uppercase" }}>{sec.name}</span>
-              <span className="mono" style={{ fontSize: 11, color: "var(--mute)" }}>{fmtTime(len)}</span>
+              <span className="mono" style={{ fontSize: 13, color: "var(--mute)" }}>{fmtTime(len)}</span>
             </div>
             {cues.map((c) => {
               const playing = running.has(c.id);
@@ -53,10 +53,10 @@ export function SectionRail({ focusCueId }: { focusCueId: string | null }) {
                   color: past ? "var(--mute)" : "var(--text)",
                 }}>
                   <span style={{ width: 4, alignSelf: "stretch", borderRadius: 2, background: past ? "var(--p3)" : c.color ?? "var(--line)" }} />
-                  <span className="mono" style={{ fontSize: 12.5, fontWeight: 600, width: 26 }}>{c.number}</span>
-                  <span className="clamp1" style={{ flex: 1, fontSize: 13.5, fontWeight: playing || standby ? 700 : 500 }}>{c.name}</span>
+                  <span className="mono" style={{ fontSize: 14, fontWeight: 600, width: 26 }}>{c.number}</span>
+                  <span className="clamp1" style={{ flex: 1, fontSize: 15.5, fontWeight: playing || standby ? 700 : 500 }}>{c.name}</span>
                   {playing && <span className="pulse" style={{ width: 8, height: 8, borderRadius: 4, background: "var(--acc)" }} />}
-                  {standby && !playing && <span className="k" style={{ color: "var(--acc)", fontSize: 9.5 }}>SB</span>}
+                  {standby && !playing && <span className="k" style={{ color: "var(--acc)", fontSize: 11 }}>SB</span>}
                 </div>
               );
             })}

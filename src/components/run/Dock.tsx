@@ -83,7 +83,7 @@ function Log() {
 function LogLine({ entry }: { entry: LogEntry }) {
   const t = new Date(entry.wallMs).toLocaleTimeString("nl-BE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   return (
-    <div style={{ display: "flex", gap: 10, fontSize: 13 }}>
+    <div style={{ display: "flex", gap: 10, fontSize: 14.5 }}>
       <span className="mono" style={{ color: "var(--mute)", width: 62, flex: "none" }}>{t}</span>
       <span className="k" style={{ width: 54, flex: "none", fontSize: 10, color: KIND_COLOR[entry.kind] ?? "var(--dim)", paddingTop: 2 }}>{entry.kind}</span>
       <span style={{ color: "var(--text)" }}>{entry.text}</span>
