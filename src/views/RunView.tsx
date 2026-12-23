@@ -17,6 +17,7 @@ import { findCue } from "../lib/showOps";
 import { previewStop, previewToggle, usePreview } from "../lib/preview";
 import { fmtTime } from "../lib/format";
 import { mainRunning } from "../lib/showMath";
+import { isHeld } from "../lib/heldKeys";
 import { firePadByKey, go, panic, pauseAll, releaseVamp, stopAll, stopCue, toggleUnder } from "../lib/runActions";
 import { isAction, type Action } from "../settingsStore";
 import { useMenu } from "../components/ContextMenu";
@@ -92,6 +93,7 @@ export function RunView() {
       // this branch only remains as a fallback.
       if (hit("stopAll")) {
         e.preventDefault();
+        if (e.repeat) return;
         // It also stops a headphone preview (that never plays in the hall anyway).
         if (usePreview.getState().state?.playing) void previewStop();
         const now = performance.now();
@@ -112,6 +114,11 @@ export function RunView() {
         const i = selectedId ? list.findIndex((c) => c.id === selectedId) : -1;
         const j = Math.max(0, Math.min(list.length - 1, i + (e.key === "ArrowUp" ? -1 : 1)));
         setSelectedId(list[j].id);
+        return;
+      }
+      // From here on a key held down is one press: pads would stutter and toggles flutter.
+      if (isHeld(e)) {
+        e.preventDefault();
         return;
       }
       // Pads: keys 1–9 and 0 (also the number pad).

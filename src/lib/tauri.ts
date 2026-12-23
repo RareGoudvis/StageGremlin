@@ -71,13 +71,20 @@ export interface Commands {
   // ---- round 3 (names as announced; check docs/ipc.md) ----
   /** One boolean per (absolute) path: does the file exist. */
   file_exists: { args: { paths: string[] }; ret: boolean[] };
+  /** Per path: when the file was last changed (ms), 0 = exists but the time is unknown, null = no such file. */
+  file_times: { args: { paths: string[] }; ret: (number | null)[] };
   /** P in Run: pause / resume everything. Returns true when now paused. GO while paused resumes. */
   engine_pause_all: { args: undefined; ret: boolean };
   show_in_folder: { args: { path: string }; ret: void };
   window_fullscreen: { args: { on: boolean }; ret: void };
   /** Watch a folder; changes arrive as media://changed. */
   media_watch: { args: { dir: string }; ret: void };
-  show_export_zip: { args: { showPath: string; dest: string }; ret: void };
+  /** Returns the files the show uses that could not be put in the zip. */
+  show_export_zip: { args: { showPath: string; dest: string }; ret: string[] };
+  /** Asking before the window closes (src-tauri/src/close_guard.rs, lib/closeGuard.ts). */
+  window_ask_before_close: { args: { on: boolean }; ret: void };
+  window_close_seen: { args: undefined; ret: void };
+  window_close: { args: undefined; ret: void };
   /** Per-machine settings; the UI keeps its own under `ui`. */
   settings_get: { args: undefined; ret: { ui?: unknown } & Record<string, unknown> };
   settings_set: { args: { patch: Record<string, unknown> }; ret: void };
@@ -111,6 +118,8 @@ export interface Events {
   "yt://install": YtInstallProgress;
   "media://changed": { path: string; kind: string };
   "bg://rescue": BgRescue;
+  /** Someone wants to close the window, and we asked to be asked first. */
+  "app://close": null;
 }
 
 export async function on<K extends keyof Events>(event: K, cb: (payload: Events[K]) => void): Promise<UnlistenFn> {
@@ -203,29 +212,4 @@ export async function onFileDrop(handlers: {
   });
 }
 
-// ---- path helpers (Windows and POSIX separators) ----
-
-export function dirname(p: string | null): string | null {
-  if (!p) return null;
-  const i = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
-  return i > 0 ? p.slice(0, i) : null;
-}
-
-/** A cue's file as an absolute path: saved shows store "media/x.mp3" relative to the show folder. */
-export function absolutePath(file: string, showPath: string | null): string {
-  if (/^([a-zA-Z]:[\\/]|[\\/]|browser:)/.test(file)) return file;
-  const dir = dirname(showPath);
-  if (!dir) return file;
-  const sep = dir.includes("\\") ? "\\" : "/";
-  return dir + sep + file.replace(/[\\/]/g, sep);
-}
-
-export function basename(p: string): string {
-  const i = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
-  return i >= 0 ? p.slice(i + 1) : p;
-}
-
-export function stripExt(name: string): string {
-  const i = name.lastIndexOf(".");
-  return i > 0 ? name.slice(0, i) : name;
-}
+export { absolutePath, basename, dirname, stripExt } from "./paths";

@@ -9,6 +9,7 @@ import { usePreflight, type Check } from "../lib/preflight";
 import { call, type AudioOutput } from "../lib/tauri";
 import type { ToneKind } from "../types";
 import { fileSave } from "../lib/fileActions";
+import { setLocalOverlay } from "../lib/emergencyKeys";
 import { canEnterRun, checkFiles, locateCue, useMedia } from "../lib/media";
 import { openSoundSettings } from "../lib/bgRouting";
 import { ask, toast } from "../uiStore";
@@ -136,6 +137,17 @@ export function CalibrationCard() {
       toast(tr("r.cal.failed", { e: String(e) }));
     }
   };
+  // Esc stops the tone (when nothing is open on top; full screen stays for this press).
+  useEffect(() => {
+    setLocalOverlay("tone", !!tone);
+    if (!tone) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && void play(null);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      setLocalOverlay("tone", false);
+    };
+  }, [tone]);
   // Leaving Preflight stops the tone.
   useEffect(() => () => void call("engine_tone", { kind: null }).catch(() => {}), []);
   return (

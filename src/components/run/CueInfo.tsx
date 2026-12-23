@@ -50,11 +50,13 @@ export function usePreWaiting(): { cue: Cue; inSecs: number } | null {
  */
 export function PausedOverlay({ text, radius = 16, size = 40 }: { text: string; radius?: number; size?: number }) {
   const paused = useEngine((s) => !!s.state?.paused);
+  const t = useT();
   if (!paused) return null;
   return (
     <div role="alert" onClick={() => pauseAll()} style={{ position: "absolute", inset: 0, zIndex: 5, borderRadius: radius, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 16 }}>
       <span className="cond" style={{ padding: "14px 28px", borderRadius: 12, background: "var(--amb)", color: "var(--onamb)", fontSize: size, fontWeight: 800, letterSpacing: ".06em", textAlign: "center" }}>
         {text}
+        <span style={{ display: "block", marginTop: 4, fontSize: size * 0.45, fontWeight: 700, letterSpacing: ".02em" }}>{t("r.np.pausedGo")}</span>
       </span>
     </div>
   );

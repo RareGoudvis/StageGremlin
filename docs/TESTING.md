@@ -51,7 +51,8 @@ Use Build mode unless the step says Run.
 4. **Stop all (Esc)**: with two cues playing, press **Esc**.
    **Good:** everything fades out over ~2 s.
 5. **Panic (Esc Esc)**: with sound playing, press **Esc twice quickly**.
-   **Good:** silence at once, with no loud click.
+   **Good:** silence at once, with no loud click. Background music (its own player) is not part of Stop all or Panic:
+   stop that with its own button.
 6. **Follow**: set cue 1 to "follow after end", then GO.
    **Good:** cue 2 starts by itself when cue 1 ends. Also try "after start" with a few seconds: cue 2 starts N s after cue 1.
 7. **Attached cue**: attach a short cue to a moment inside a longer one.
@@ -229,6 +230,22 @@ These can't be tested automatically; please check them on the real laptop:
    **Good:** no stutter, timers (pre-waits, follows) on time.
 6. **Rehearsal from a marker**: a cue with an attached cue later in the song → start from a marker before it.
    **Good:** the attached cue fires at its moment; one before the marker doesn't.
+
+## Release review fixes (Dec 2026)
+
+Tested automatically and in the real app; worth a minute on the school laptop:
+
+1. **Closing**: change something and click the X. **Good:** Save / Don't save / Cancel. In Run it always asks; with
+   nothing changed in Build it just closes.
+2. **Swap, then GO at once**: in Run, swap the cue standing by and press Space straight away. **Good:** the new file plays.
+3. **A very short or silent sound** (a click, a gap): **Good:** the File tab says "set the level by ear", it plays, and
+   3 passes are 3 passes.
+4. **End of the show**: GO past the last cue, then change something in Settings. **Good:** nothing jumps back to cue 1.
+5. **Replaced file**: with the show open, overwrite a media file in Explorer. **Good:** it is measured again; Run stays
+   shut until that is done, or as long as the file can't be played.
+6. **Backups**: open a file from `backups/`. **Good:** all sound is there, and Save asks for a name.
+7. **Overlapping schedule times** (real MTX): a short time inside a long one on the same zone. **Good:** the zone goes
+   back to the long one's input and volume, without a silence in between.
 
 ## AUDAC + settings (27 Oct 2026, later) — needs the real MTX
 

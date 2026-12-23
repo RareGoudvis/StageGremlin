@@ -6,7 +6,7 @@ export const en = {
   "s.muteTag": "MUTE", "s.onTag": "ON", "s.offTag": "OFF",
   // Settings › Audio & output
   "s.aud.ceiling": "Limiter ceiling", "s.aud.ceilingRow": "Ceiling",
-  "s.aud.ceilingNote": "Every cue and pad leaves the laptop no louder than this (true peak). Saved with the show. Not covered by it: background music (plays on the Windows default device at its own level), the headphone preview (its own device, never the hall) and AUDAC/Streambox (outside StageGremlin).",
+  "s.aud.ceilingNote": "Every cue and pad leaves the laptop no louder than this. Saved with the show. Not covered by it: background music (plays on the Windows default device at its own level), the headphone preview (its own device, never the hall) and AUDAC/Streambox (outside StageGremlin).",
   // Settings › Run & booth
   "s.run.dumbo": "Dumbo mode", "s.run.pads": "Pads",
   "s.run.padsOn": "Show a row of pads in Dumbo mode", "s.run.padsOff": "No pads in Dumbo mode",
@@ -79,7 +79,7 @@ export const en = {
   "s.log.movedSecond": "moved to the box on the second go",
   "s.log.whereUnknown": "Spotify doesn't show where it plays (can't confirm the box)",
   "s.log.moveTry": "move to the box, try {n}: {result}",
-  "s.log.ended": "ended: music paused, zones muted",
+  "s.log.ended": "ended", "s.log.zonesMuted": "zones {zones} muted", "s.log.zoneFailed": "zone {zone}: {err}",
   "s.prob.musicFailed": "music didn't start: {err}", "s.prob.notSignedIn": "{src} not signed in",
   "s.prob.fbLaptop": "played on the laptop: the box couldn't be reached", "s.prob.fbSilent": "no music: the box couldn't be reached",
   "s.prob.stayedLaptop": "Spotify stayed on the laptop",
@@ -109,7 +109,7 @@ export const en = {
 export const nl: Partial<Record<keyof typeof en, string>> = {
   "s.muteTag": "STIL", "s.onTag": "AAN", "s.offTag": "UIT",
   "s.aud.ceiling": "Plafond van de limiter", "s.aud.ceilingRow": "Plafond",
-  "s.aud.ceilingNote": "Elke cue en pad verlaat de laptop nooit luider dan dit (true peak). Bewaard in de show. Niet beschermd: achtergrondmuziek (speelt op de standaarduitgang van Windows, op haar eigen niveau), de koptelefoon-voorbeluistering (eigen toestel, nooit de zaal) en AUDAC/Streambox (buiten StageGremlin).",
+  "s.aud.ceilingNote": "Elke cue en pad verlaat de laptop nooit luider dan dit. Bewaard in de show. Niet beschermd: achtergrondmuziek (speelt op de standaarduitgang van Windows, op haar eigen niveau), de koptelefoon-voorbeluistering (eigen toestel, nooit de zaal) en AUDAC/Streambox (buiten StageGremlin).",
   "s.run.dumbo": "Dumbo-modus", "s.run.pads": "Pads",
   "s.run.padsOn": "Een rij pads tonen in Dumbo-modus", "s.run.padsOff": "Geen pads in Dumbo-modus",
   "s.run.pin": "Verlaten met pincode", "s.run.pinHint": "Niet verplicht. Zonder pincode verlaat je door de hoekknop 3 seconden in te houden.",
@@ -173,7 +173,7 @@ export const nl: Partial<Record<keyof typeof en, string>> = {
   "s.log.movedSecond": "bij de tweede poging naar de box verzet",
   "s.log.whereUnknown": "Spotify toont niet waar het speelt (box niet te bevestigen)",
   "s.log.moveTry": "naar de box verzetten, poging {n}: {result}",
-  "s.log.ended": "gedaan: muziek gepauzeerd, zones stil",
+  "s.log.ended": "gedaan", "s.log.zonesMuted": "zones {zones} stil", "s.log.zoneFailed": "zone {zone}: {err}",
   "s.prob.musicFailed": "muziek startte niet: {err}", "s.prob.notSignedIn": "{src} niet aangemeld",
   "s.prob.fbLaptop": "speelde op de laptop: de box was niet bereikbaar", "s.prob.fbSilent": "geen muziek: de box was niet bereikbaar",
   "s.prob.stayedLaptop": "Spotify bleef op de laptop",

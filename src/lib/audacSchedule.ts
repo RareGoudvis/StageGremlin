@@ -4,10 +4,14 @@
 //
 // It runs only while StageGremlin is open: a check every 10 seconds, from App. Starting is safe to
 // repeat, so if the app is opened in the middle of lunch, lunch simply starts then.
+//
+// Times may overlap or follow each other directly. Per zone the one that started last decides, and when
+// it ends the earlier one gets the zone back (lib/scheduleOwners.ts). Same for the music.
 
 import { useEffect } from "react";
 import { create } from "zustand";
 import { volumeFor } from "./audacGroups";
+import { musicOwner, zoneOwners } from "./scheduleOwners";
 import { useSettings, type ScheduleEntry } from "../settingsStore";
 import { useDoc } from "../store";
 import { audac, audacConnectSaved } from "./audac";
@@ -101,53 +105,116 @@ async function check() {
     const now = new Date();
     const inShow = useDoc.getState().mode === "run";
 
-    for (const [id, was] of [...started]) {
-      const e = setup.schedule.find((x) => x.id === id);
-      if (!e || !isActive(e, now)) await end(was, setup.scheduleAfter);
-    }
-    for (const e of setup.schedule) {
-      if (!isActive(e, now)) {
-        warned.delete(e.id);
-        continue;
-      }
-      // During a show the schedule waits; it starts after the show if the time is still on.
-      if (!started.has(e.id) && !(inShow && setup.schedulePauseInRun)) await start(e);
-    }
+    const active = setup.schedule.filter((e) => isActive(e, now));
+    for (const id of warned) if (!active.some((e) => e.id === id)) warned.delete(id);
+    // Ended, switched off or deleted: `started` keeps the entry as it was when it began.
+    const over = [...started.values()].filter((was) => !active.some((e) => e.id === was.id));
+    // During a show the schedule waits; it starts after the show if the time is still on.
+    const fresh = inShow && setup.schedulePauseInRun ? [] : active.filter((e) => !started.has(e.id));
+    if (over.length || fresh.length) await change(over, fresh, setup.scheduleAfter);
   } finally {
     checking = false;
   }
 }
 
-async function start(e: ScheduleEntry) {
-  if (!(await connected())) {
-    if (!warned.has(e.id)) slog(e.name, { key: "s.log.noMtx" }, "bad");
-    warned.add(e.id);
-    return;
+/** Letting the MTX go, a moment after the last time ended. */
+let letGo: number | undefined;
+
+/**
+ * End `over` and start `fresh` in one go: first work out who decides about each zone and about the music
+ * afterwards, then send only what is different. So one time taking over from another never mutes
+ * its zones, stops its music or drops the link to the MTX.
+ */
+async function change(over: ScheduleEntry[], fresh: ScheduleEntry[], after: "release" | "keep") {
+  const before = zoneOwners([...started.values()]);
+  const musicBefore = musicOwner([...started.values()]);
+  if (fresh.length) window.clearTimeout(letGo);
+  const reached = fresh.length > 0 && (await connected());
+  for (const e of over) {
+    started.delete(e.id);
+    slog(e.name, { key: "s.log.ended" }, "info", true);
   }
-  warned.delete(e.id);
-  started.set(e.id, e);
+  for (const e of fresh) {
+    if (reached) {
+      warned.delete(e.id);
+      started.set(e.id, e);
+      setProblem(e.id, null);
+      slog(e.name, { key: "s.log.started" }, "info", true);
+    } else {
+      if (!warned.has(e.id)) slog(e.name, { key: "s.log.noMtx" }, "bad");
+      warned.add(e.id);
+    }
+  }
+  // Before the zones change, so the guard already protects them for the right time.
   publish();
-  setProblem(e.id, null);
-  slog(e.name, { key: "s.log.started" }, "info", true);
-  for (const z of e.zones) {
-    await audac.setInput(z, e.input);
-    await audac.setVolume(z, volumeFor(e, z));
-    await audac.setMute(z, false);
+
+  const now = [...started.values()];
+  const owners = zoneOwners(now);
+  const music = musicOwner(now);
+  const linked = (await audac.getState()).status === "connected";
+  for (const e of now) {
+    const gained = e.zones.filter((z) => owners.get(z) === e && before.get(z) !== e);
+    if (gained.length && linked) {
+      await eachZone(e, gained, async (z) => {
+        await audac.setInput(z, e.input);
+        await audac.setVolume(z, volumeFor(e, z));
+        await audac.setMute(z, false);
+      });
+      slog(e.name, { key: "s.log.zonesOn", vars: { zones: gained.join(", "), input: e.input } }, "ok", false);
+    }
+    if ((gained.length || (music === e && musicBefore !== e)) && usesBox(e)) await boxUp(e);
   }
-  slog(e.name, { key: "s.log.zonesOn", vars: { zones: e.zones.join(", "), input: e.input } }, "ok", false);
-  if (usesBox(e)) await boxUp(e);
-  if (e.music.source) void music(e);
+  for (const e of over) {
+    const free = e.zones.filter((z) => before.get(z) === e && !owners.has(z));
+    if (!free.length || !linked) continue;
+    await eachZone(e, free, (z) => audac.setMute(z, true));
+    slog(e.name, { key: "s.log.zonesMuted", vars: { zones: free.join(", ") } }, "info", false);
+  }
+
+  if (music !== musicBefore) {
+    if (musicBefore) await stopMusic(musicBefore);
+    if (music) void playMusic(music);
+  }
+  // Let go only when no scheduled time is on any more, also not one that starts in the next moment.
+  if (after === "release" && over.length && !started.size) {
+    // Give the mute commands a moment to leave before the link closes.
+    letGo = window.setTimeout(() => {
+      if (!started.size) void audac.disconnect();
+    }, 1500);
+  }
 }
 
-/** Still the same run? (It may have ended, or the app restarted it.) */
-const running = (e: ScheduleEntry) => started.get(e.id) === e;
+/** One zone that doesn't answer must not keep the others from being set. */
+async function eachZone(e: ScheduleEntry, zones: number[], act: (z: number) => Promise<unknown>) {
+  for (const z of zones) {
+    try {
+      await act(z);
+    } catch (err) {
+      slog(e.name, { key: "s.log.zoneFailed", vars: { zone: z, err: String(err) } }, "bad");
+    }
+  }
+}
+
+async function stopMusic(e: ScheduleEntry) {
+  await bg.command("pause", true).catch(() => {});
+  // The Spotify window was kept silent while it played on the box: give it its volume back,
+  // unless the music that took over plays on the box as well.
+  if (e.music.source !== "spotify" || !e.music.onBox) return;
+  window.setTimeout(() => {
+    const m = musicOwner([...started.values()])?.music;
+    if (!(m?.source === "spotify" && m.onBox)) void bg.setFader("spotify", 0).catch(() => {});
+  }, 1_500);
+}
+
+/** Is this still the time whose music should play? (It may have ended, or a later one took over.) */
+const running = (e: ScheduleEntry) => musicOwner([...started.values()]) === e;
 
 /**
  * The music for a scheduled time. Spotify on the box: MOVE FIRST, THEN PLAY, so the laptop never
  * plays (Spotify plays where it was last set to, and that's this laptop). The Spotify window's own
  * volume stays at silent meanwhile, as a safety net. Every step goes into the log.
  */
-async function music(e: ScheduleEntry) {
+async function playMusic(e: ScheduleEntry) {
   const src = e.music.source;
   if (!src) return;
   const onBox = src === "spotify" && !!e.music.onBox;
@@ -223,26 +290,6 @@ async function toBox(e: ScheduleEntry): Promise<boolean> {
     await sleep(5_000);
   }
   return false;
-}
-
-async function end(e: ScheduleEntry, after: "release" | "keep") {
-  started.delete(e.id);
-  publish();
-  if (e.music.source) {
-    await bg.command("pause", true).catch(() => {});
-    // The Spotify window was kept silent while it played on the box: give it its volume back.
-    if (e.music.source === "spotify" && e.music.onBox) window.setTimeout(() => void bg.setFader("spotify", 0).catch(() => {}), 1_500);
-  }
-  const st = await audac.getState();
-  if (st.status === "connected") {
-    for (const z of e.zones) await audac.setMute(z, true);
-  }
-  // Let go only when no other scheduled time is still on.
-  if (after === "release" && started.size === 0) {
-    // Give the mute commands a moment to leave before the link closes.
-    window.setTimeout(() => void audac.disconnect(), 1500);
-  }
-  slog(e.name, { key: "s.log.ended" }, "info", true);
 }
 
 /** Connect if needed and wait (up to 20 s) until the MTX has reported its zones. */

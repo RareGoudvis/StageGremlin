@@ -18,7 +18,16 @@ export interface Compressor {
   on: boolean; thresholdDb: number; ratio: number; attackMs: number; releaseMs: number; makeupDb: number;
 }
 
-export interface Loudness { lufs: number; truePeakDb: number; lra: number; duration: number }
+export interface Loudness {
+  /** null = can't be measured: silent, or shorter than 0.4 s. */
+  lufs: number | null;
+  /** null = silent. */
+  truePeakDb: number | null;
+  lra: number;
+  duration: number;
+  /** When the measured file was last changed (ms). Another time on disk = measure again. */
+  fileMs?: number | null;
+}
 export interface Vamp { a: number; b: number; on: boolean }
 export interface Marker { t: number; label: string }
 export interface Attach { to: string; at: number }
@@ -143,7 +152,8 @@ export type GoResult = "fired" | "ignored" | "endOfShow";
 // ---- helpers mirroring show.rs ----
 
 export function normGain(l: Loudness | null, s: ShowSettings): { gainDb: number; peakLimited: boolean } {
-  if (!l || !Number.isFinite(l.lufs)) return { gainDb: 0, peakLimited: false };
+  // Silent or too short to measure: leave the level alone, the operator sets it by ear.
+  if (!l || l.lufs == null || l.truePeakDb == null) return { gainDb: 0, peakLimited: false };
   const wanted = s.targetLufs - l.lufs;
   const cap = s.peakCeilingDb - l.truePeakDb;
   return wanted > cap ? { gainDb: cap, peakLimited: true } : { gainDb: wanted, peakLimited: false };
@@ -309,11 +319,28 @@ export interface MediaChanged { path: string; kind: "modified" | "removed" | "cr
 /** Per-machine UI settings (`settings_get` / `settings_set`); free-form, the core never reads it. */
 export type UiSettings = Record<string, unknown>;
 
+/** A free number between two others, as close to the middle as possible; at most two decimals, then letters. */
+function numberBetween(prev: number, next: number, prevLabel: string, used: Set<string>): string {
+  const middle = (prev + next) / 2;
+  let best: number | null = null;
+  for (let k = Math.round(prev * 100) + 1; k < Math.round(next * 100); k++) {
+    const n = k / 100;
+    if (!used.has(String(n)) && (best === null || Math.abs(n - middle) < Math.abs(best - middle))) best = n;
+  }
+  if (best !== null) return String(best);
+  const base = prevLabel.replace(/[a-z]+$/, "");
+  for (let k = 0; ; k++) {
+    // a … z, then za, zb, …
+    const label = base + "z".repeat(Math.floor(k / 26)) + String.fromCharCode(97 + (k % 26));
+    if (!used.has(label)) return label;
+  }
+}
+
 /**
  * Give a number to cues that have none yet (new cues), without touching numbers the
  * operator chose. A new GO cue gets the next whole number after the cue before it; if that
- * number is already taken further on, it gets an in-between number (2 → 2.5). A new attached
- * cue gets parent.N. Full renumbering only happens when the operator asks ("Renumber all").
+ * number is already taken further on, it gets an in-between number (2 → 2.5), and when those run
+ * out a letter (2.01a). A new attached cue gets parent.N. No number is ever given twice. Full renumbering only happens when the operator asks ("Renumber all").
  */
 export function fillNumbers(show: Show): Show {
   const cues = allCues(show);
@@ -328,13 +355,8 @@ export function fillNumbers(show: Show): Show {
     const next = nextRaw ? parseFloat(nextRaw) : Infinity;
     let n = String(Math.floor(prev) + 1);
     if (Math.floor(prev) + 1 >= next || used.has(n)) {
-      // Squeeze in between: prev + a half step, then finer steps if that is taken too.
-      let step = (Number.isFinite(next) ? next - prev : 1) / 2;
-      n = String(Math.round((prev + step) * 100) / 100);
-      while (used.has(n) && step > 0.01) {
-        step /= 2;
-        n = String(Math.round((prev + step) * 100) / 100);
-      }
+      const prevLabel = i > 0 ? nums.get(queue[i - 1].id) ?? queue[i - 1].number : "0";
+      n = numberBetween(prev, Number.isFinite(next) ? next : prev + 1, prevLabel, used);
     }
     used.add(n);
     nums.set(c.id, n);

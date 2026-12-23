@@ -12,19 +12,19 @@ and `crates/engine/src/player.rs`).
 | Command | Args | Returns | Notes |
 | --- | --- | --- | --- |
 | `engine_set_show` | `{ show: Show, baseDir: string \| null }` | `void` | baseDir = folder of the show file (.sg), null for an unsaved show |
-| `engine_go` | – | `"fired" \| "ignored" \| "endOfShow"` | Space / Enter in Run |
+| `engine_go` | – | `"fired" \| "ignored" \| "endOfShow"` | Space / Enter in Run. While paused: resumes everything and starts the next cue. The UI first makes sure the engine has the last change (`flushShowToEngine`) |
 | `engine_stop_all` | – | `void` | Esc |
-| `engine_panic` | – | `void` | Esc Esc |
+| `engine_panic` | – | `void` | Esc Esc. Cues, pads and tones; not the separate background player |
 | `engine_stop_cue` | `{ cueId: string }` | `void` | S |
 | `engine_toggle_under` | `{ cueId: string \| null }` | `void` | U; null = most recent running cue |
 | `engine_release_vamp` | `{ cueId: string \| null }` | `void` | V |
-| `engine_set_playhead` | `{ cueId: string \| null }` | `void` | Skip to / click in Build |
+| `engine_set_playhead` | `{ cueId: string \| null }` | `void` | Skip to / click in Build. null = the end of the show; an id that does not exist changes nothing |
 | `audio_list_outputs` | – | `OutputDevice[]` (`{ name: string, isDefault: boolean }`, default first) | for the output picker |
 | `audio_set_output` | `{ name: string \| null }` | `void` | part of the device name (case-insensitive), null = Windows default; saved per machine (`settings.json` in dataDir, default "Qu-24"); rebuilds the engine, so it cuts running sound (not in Run). Result comes as `engine://output` |
 | `audio_output_status` | – | `OutputStatus \| null` | the last `engine://output` payload, for a UI that subscribed late; null before the engine first started |
-| `show_open` | `{ path: string }` | `Show` | |
-| `show_save` | `{ path: string, show: Show }` | `Show` | returns the show with file paths rewritten to `media/…`; UI must adopt it |
-| `analyze_file` | `{ baseDir: string \| null, file: string }` | `Analysis` | slow (decodes the file); runs off the UI thread; cached per path |
+| `show_open` | `{ path: string }` | `Show` | a file in a `backups` folder gets full media paths, so it finds its sound |
+| `show_save` | `{ path: string, show: Show }` | `Show` | returns the show with file paths rewritten to `media/…`; UI must adopt it. The previous version goes to `backups/<name>-<ms>.sg`, the last 20 of this show |
+| `analyze_file` | `{ baseDir: string \| null, file: string }` | `Analysis` | slow (decodes the file); runs off the UI thread; cached per path. `loudness.lufs` / `truePeakDb` are null when there is nothing to measure (silent, or shorter than 0.4 s); `loudness.fileMs` = the time of the file that was measured |
 | `app_info` | – | `{ version: string, portable: boolean, dataDir: string }` | |
 
 File pickers use `@tauri-apps/plugin-dialog` (`open`, `save`) from the UI.
@@ -112,11 +112,15 @@ Note: the engine (symphonia) does not decode Opus/WebM. When the user adds such 
 
 | Command | Args | Returns | Notes |
 | --- | --- | --- | --- |
-| `show_export_zip` | `{ showPath: string, dest: string }` | `void` | zips the show file (`.sg`, or an older `.cueplay`) and its `media/` folder (not `backups/`) into `dest`. Media is stored uncompressed (already compressed audio), so it's quick |
+| `show_export_zip` | `{ showPath: string, dest: string }` | `string[]` | zips the show file (`.sg`, or an older `.cueplay`) and the sound it uses (cues, pads, originals of swapped cues) into `dest`. Returns the files that could not be included; empty = complete. Media is stored uncompressed (already compressed audio), so it's quick |
 | `media_watch` | `{ dir: string \| null }` | `void` | `dir` = the show folder (same as `baseDir`); watches `<dir>/media` recursively (created if missing). null = stop. Replaces any earlier watch |
 | `file_exists` | `{ paths: string[] }` | `boolean[]` | same order as `paths`; true only for existing files |
+| `file_times` | `{ paths: string[] }` | `(number \| null)[]` | when each file was last changed (ms), 0 = exists but unknown, null = no such file. Compared with `loudness.fileMs`: another time = measure again before Run |
 | `show_in_folder` | `{ path: string }` | `void` | Explorer opens with the file selected (macOS: Finder; Linux: the folder) |
 | `window_fullscreen` | `{ on: boolean }` | `void` | main window full screen; the UI leaves it on Esc only (lib/fullscreen.ts) |
+| `window_ask_before_close` | `{ on: boolean }` | `void` | on while there are unsaved changes or the UI is in Run: closing the window then sends `app://close` instead |
+| `window_close_seen` | – | `void` | the UI got `app://close` and is asking. Without it, a second try more than 2 s later closes anyway |
+| `window_close` | – | `void` | the operator chose to close |
 | `settings_get` | – | `object` | the UI's own per-machine settings (`ui` in `<dataDir>/settings.json`); `{}` the first time |
 | `settings_set` | `{ patch: object }` | `object` | shallow merge: each top-level key replaces the stored one, `null` removes it. Returns the merged object |
 

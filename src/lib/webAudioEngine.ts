@@ -171,13 +171,19 @@ interface Running {
   underOn: boolean;
   vamping: boolean;
   ended: boolean;
+  press: number;
 }
 
-interface Pending { at: number; cueId: string; kind: PendingKind; parent: number | null }
+/** `press`: which start through the queue this belongs to (see eng.advance). */
+interface Pending { at: number; cueId: string; kind: PendingKind; parent: number | null; press: number }
 
 const eng = {
   show: null as Show | null,
   playhead: null as string | null,
+  /** The last cue was fired: stays "end of show" until a cue is picked or another show opened. */
+  atEnd: false,
+  /** Counts every cue started through the queue, so an old follow can tell the show has moved on. */
+  advance: 0,
   running: [] as Running[],
   pending: [] as Pending[],
   newLog: [] as LogEntry[],
@@ -201,6 +207,15 @@ function setPaused(on: boolean) {
     eng.t0 += performance.now() - pausedAt; // skip the paused stretch
     pausedAt = null;
   }
+}
+
+function togglePause(): boolean {
+  const m = audio();
+  setPaused(!paused);
+  if (paused) void m.ctx.suspend();
+  else void m.ctx.resume();
+  log(paused ? "pause" : "resume", null, paused ? "Paused everything" : "Resumed");
+  return paused;
 }
 
 function log(kind: string, cue: Cue | null, text: string) {
@@ -322,7 +337,7 @@ function startSound(cue: Cue, parent: number | null, pad: string | null, from: n
   const r: Running = {
     instance, cue, src, fade, under, nodes: chain, parent, pad, start, end, len,
     anchorAt: now, anchorPos: startAt, loopOn: false, loopA: start, loopB: end,
-    pass: 1, lastPos: startAt - start, fadingOut: false, stopping: false, underOn: false, vamping, ended: false,
+    pass: 1, lastPos: startAt - start, fadingOut: false, stopping: false, underOn: false, vamping, ended: false, press: eng.advance,
   };
   src.onended = () => { r.ended = true; };
   src.start(now, startAt);
@@ -352,8 +367,11 @@ function cleanup(r: Running) {
 function go(): "fired" | "ignored" | "endOfShow" {
   const guard = (eng.show?.settings.doubleGoMs ?? 300) / 1000;
   if (eng.lastGo != null && clock() - eng.lastGo < guard) return "ignored";
+  // GO while paused resumes everything and starts the next cue.
+  const wasPaused = paused;
+  if (paused) togglePause();
   const id = eng.playhead;
-  if (!id) return "endOfShow";
+  if (!id) return wasPaused ? "fired" : "endOfShow";
   eng.lastGo = clock();
   goCue(id, "go");
   return "fired";
@@ -362,43 +380,69 @@ function go(): "fired" | "ignored" | "endOfShow" {
 function goCue(id: string, kind: string) {
   const cue = findCue(id);
   if (!cue) return;
-  eng.playhead = nextInQueue(id)?.id ?? null;
-  // Exclusive cue: what is already playing stops or fades, and its timers are cancelled.
-  const fade = cue.exclusive === "stop" ? 0.02 : cue.exclusive === "fade" || cue.exclusive === "crossfade" ? Math.max(0.02, cue.exclusiveSecs) : null;
-  if (fade != null) {
-    for (const r of eng.running) stopRunning(r, fade, r.cue.curve);
-    eng.pending = [];
-  }
+  stepPast(id);
   log(kind, cue, `${cue.number} ${cue.name}`);
-  if (cue.preWait > 0) eng.pending.push({ at: clock() + cue.preWait, cueId: cue.id, kind: "preWait", parent: null });
-  else fire(cue, null);
+  const press = eng.advance;
+  if (cue.preWait > 0) eng.pending.push({ at: clock() + cue.preWait, cueId: cue.id, kind: "preWait", parent: null, press });
+  else fire(cue, null, press);
 }
 
-function fire(cue: Cue, parent: number | null) {
+/** The show moves on past this cue: the next one stands by, and follows from before are over. */
+function stepPast(id: string) {
+  eng.advance += 1;
+  movePlayhead(nextInQueue(id)?.id ?? null);
+  eng.pending = eng.pending.filter((p) => p.kind !== "follow");
+}
+
+function movePlayhead(id: string | null) {
+  eng.playhead = id;
+  eng.atEnd = id === null;
+}
+
+/** The cue a follow of `id` starts; none when GO was pressed since, or another cue was put on standby. */
+function followTarget(id: string, press: number): Cue | undefined {
+  const next = nextInQueue(id);
+  return next && press === eng.advance && eng.playhead === next.id ? next : undefined;
+}
+
+/** An exclusive cue has just started: everything from before it stops or fades, and so do its timers. */
+function stopTheOthers(cue: Cue, instance: number, press: number) {
+  if (cue.exclusive === "off") return;
+  const fade = cue.exclusive === "stop" ? 0.02 : Math.max(0.02, cue.exclusiveSecs);
+  for (const r of eng.running) if (r.instance !== instance && (r.press < press || r.pad)) stopRunning(r, fade, r.cue.curve);
+  eng.pending = eng.pending.filter((p) => p.press >= press);
+}
+
+function fire(cue: Cue, parent: number | null, press: number, from = 0) {
   let instance: number;
   try {
-    instance = startSound(cue, parent, null, 0);
+    instance = startSound(cue, parent, null, from);
+    eng.running[eng.running.length - 1].press = press;
   } catch (e) {
     log("skip", cue, `${cue.number} ${cue.name}: ${(e as Error).message}`);
     // A missing file must not stall an automatic sequence.
     if (cue.follow.kind !== "none" && parent == null) {
-      const next = nextInQueue(cue.id);
+      const next = followTarget(cue.id, press);
       if (next) goCue(next.id, "auto");
     }
     return;
   }
+  if (parent == null) stopTheOthers(cue, instance, press);
+  // Measured from where the cue really started (in rehearsal: a marker further on).
+  const startedAt = Math.max(from, cue.trimIn);
   for (const ch of childrenOf(cue.id)) {
-    const at = (ch.attach?.at ?? 0) - cue.trimIn;
-    if (at >= 0) eng.pending.push({ at: clock() + at + ch.preWait, cueId: ch.id, kind: "attached", parent: instance });
+    const at = (ch.attach?.at ?? 0) - startedAt;
+    if (at >= 0) eng.pending.push({ at: clock() + at + ch.preWait, cueId: ch.id, kind: "attached", parent: instance, press });
   }
-  if (cue.follow.kind === "afterStart") {
-    const next = nextInQueue(cue.id);
-    if (next) eng.pending.push({ at: clock() + Math.max(0, cue.follow.delay), cueId: next.id, kind: "follow", parent: null });
+  if (cue.follow.kind === "afterStart" && press === eng.advance) {
+    const left = Math.max(0, cue.follow.delay) - (startedAt - cue.trimIn);
+    if (left >= 0) eng.pending.push({ at: clock() + left, cueId: cue.id, kind: "follow", parent: instance, press });
   }
 }
 
-function stopChildren(parent: number) {
-  eng.pending = eng.pending.filter((p) => p.parent !== parent);
+/** `ended`: the parent finished by itself; stopping it by hand also cancels its follow. */
+function stopChildren(parent: number, ended = false) {
+  eng.pending = eng.pending.filter((p) => p.parent !== parent || (ended && p.kind === "follow"));
   for (const r of eng.running) {
     if (r.parent === parent && !r.stopping) {
       stopRunning(r, r.cue.stopFade, r.cue.curve);
@@ -447,13 +491,9 @@ function playPad(padId: string) {
 function goFrom(cueId: string, at: number) {
   const cue = findCue(cueId);
   if (!cue) return;
-  eng.playhead = nextInQueue(cueId)?.id ?? null;
+  stepPast(cueId);
   log("rehearsal", cue, `${cue.number} ${cue.name} from ${at.toFixed(1)} s`);
-  try {
-    startSound(cue, null, null, at);
-  } catch (e) {
-    log("skip", cue, `${cue.number} ${cue.name}: ${(e as Error).message}`);
-  }
+  fire(cue, null, eng.advance, at);
 }
 
 function toggleUnder(cueId: string | null) {
@@ -546,11 +586,14 @@ function tick() {
     const p = eng.pending.shift()!;
     const cue = findCue(p.cueId);
     if (!cue) continue;
-    if (p.kind === "preWait") fire(cue, null);
-    else if (p.kind === "follow") goCue(cue.id, "auto");
+    if (p.kind === "preWait") fire(cue, null, p.press);
+    else if (p.kind === "follow") {
+      const next = followTarget(p.cueId, p.press);
+      if (next) goCue(next.id, "auto");
+    }
     else if (eng.running.some((r) => r.instance === p.parent && !r.stopping)) {
       log("attached", cue, `${cue.number} ${cue.name}`);
-      fire(cue, p.parent);
+      fire(cue, p.parent, p.press);
     }
   }
 
@@ -572,9 +615,9 @@ function tick() {
   for (const r of finished) {
     eng.running = eng.running.filter((x) => x !== r);
     cleanup(r);
-    stopChildren(r.instance);
+    stopChildren(r.instance, !r.stopping);
     if (!r.stopping && r.parent == null && r.pad == null && r.cue.follow.kind === "afterEnd") {
-      const next = nextInQueue(r.cue.id);
+      const next = followTarget(r.cue.id, r.press);
       if (next) goCue(next.id, "auto");
     }
   }
@@ -618,14 +661,20 @@ function state(): EngineState {
     };
   });
   const now = clock();
-  const pending: PendingInfo[] = eng.pending.map((p) => ({ cueId: p.cueId, kind: p.kind, inSecs: Math.max(0, p.at - now) }));
+  // A follow is shown as the cue it will start; one that won't start anything any more is left out.
+  const shown = eng.pending.flatMap((p) => {
+    const cueId = p.kind === "follow" ? followTarget(p.cueId, p.press)?.id : p.cueId;
+    return cueId ? [{ ...p, cueId }] : [];
+  });
+  const pending: PendingInfo[] = shown.map((p) => ({ cueId: p.cueId, kind: p.kind, inSecs: Math.max(0, p.at - now) }));
   let meter = { peakL: 0, peakR: 0, grDb: 0, overs: 0 };
   if (master) {
     const peakL = peak(master.analysers[0], master.buf);
     const peakR = peak(master.analysers[1], master.buf);
     const ceiling = dbToGain(eng.show?.settings.limiterCeilingDb ?? -1);
     if (peakL > ceiling || peakR > ceiling) eng.overs += 1;
-    meter = { peakL, peakR, grDb: Math.max(0, -master.limiter.reduction), overs: eng.overs };
+    meter = { peakL, peakR, // Edge reports a reduction out of nowhere while it is silent.
+      grDb: peakL || peakR ? Math.max(0, -master.limiter.reduction) : 0, overs: eng.overs };
   }
   const s: EngineState = { clock: now, playhead: eng.playhead, running, pending, meter, newLog: eng.newLog, paused };
   eng.newLog = [];
@@ -715,7 +764,7 @@ async function measure(buf: AudioBuffer): Promise<Analysis> {
   }
 
   return {
-    loudness: { lufs: Number.isFinite(lufs) ? lufs : -70, truePeakDb: pk > 0 ? 20 * Math.log10(pk) : -96, lra: 0, duration: buf.duration },
+    loudness: { lufs: Number.isFinite(lufs) ? lufs : null, truePeakDb: pk > 0 ? 20 * Math.log10(pk) : null, lra: 0, duration: buf.duration },
     sampleRate: buf.sampleRate,
     channels: buf.numberOfChannels,
     waveform,
@@ -729,9 +778,17 @@ async function measure(buf: AudioBuffer): Promise<Analysis> {
 export async function webInvoke(cmd: string, args?: Record<string, unknown>): Promise<unknown> {
   switch (cmd) {
     case "engine_set_show": {
+      const old = eng.show;
       eng.show = args?.show as Show;
-      const q = goQueue(eng.show);
-      if (!eng.playhead || !q.some((c) => c.id === eng.playhead)) eng.playhead = q[0]?.id ?? null;
+      const q = goQueue(eng.show).map((c) => c.id);
+      const sameShow = !!old && allCues(old).some((c) => findCue(c.id));
+      if (!(eng.atEnd && sameShow)) {
+        // Keep the standing-by cue; if it was deleted, the next one that is still there.
+        const was = old ? goQueue(old).map((c) => c.id) : [];
+        const from = eng.playhead ? was.indexOf(eng.playhead) : -1;
+        eng.playhead = (from >= 0 ? was.slice(from) : []).find((id) => q.includes(id)) ?? q[0] ?? null;
+        eng.atEnd = false;
+      }
       const ids = new Set(allCues(eng.show).map((c) => c.id));
       eng.pending = eng.pending.filter((p) => ids.has(p.cueId));
       eng.show.pads.forEach((p) => prepare(p.cue.file));
@@ -740,23 +797,10 @@ export async function webInvoke(cmd: string, args?: Record<string, unknown>): Pr
       return mockInvoke(cmd, args); // keep the simulator's copy in sync for preview / YouTube
     }
     case "engine_go":
-      // GO while paused resumes everything instead of firing the next cue.
-      if (paused) {
-        setPaused(false);
-        audio();
-        log("resume", null, "Resumed");
-        return "ignored";
-      }
       audio();
       return go();
-    case "engine_pause_all": {
-      const m = audio();
-      setPaused(!paused);
-      if (paused) void m.ctx.suspend();
-      else void m.ctx.resume();
-      log(paused ? "pause" : "resume", null, paused ? "Paused everything" : "Resumed");
-      return paused;
-    }
+    case "engine_pause_all":
+      return togglePause();
     case "engine_stop_all":
       stopEverything(eng.show?.settings.stopAllFade ?? 2, "sCurve");
       log("stopAll", null, "Stop all");
@@ -773,7 +817,7 @@ export async function webInvoke(cmd: string, args?: Record<string, unknown>): Pr
       return releaseVamp((args?.cueId as string | null) ?? null);
     case "engine_set_playhead": {
       const id = (args?.cueId as string | null) ?? null;
-      eng.playhead = id && findCue(id) ? id : null;
+      if (id === null || findCue(id)) movePlayhead(id); // a cue that doesn't exist changes nothing
       return;
     }
     case "engine_pad":

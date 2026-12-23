@@ -58,8 +58,9 @@ export function DumboView() {
       if (e.key === "Tab" || e.key.startsWith("F") && e.key.length > 1) return; // let the OS keys be
       e.preventDefault();
       (document.activeElement as HTMLElement | null)?.blur?.();
+      if (e.repeat) return; // a key held down is one press (holding Esc must not become Panic)
       if (isAction(e, "go") || isAction(e, "goAlt")) {
-        if (!e.repeat) void go();
+        void go();
       } else if (isAction(e, "releaseVamp")) {
         releaseVamp(null); // only does something while a cue loops on a vamp
       } else if (isAction(e, "stopAll")) {

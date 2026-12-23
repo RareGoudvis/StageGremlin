@@ -24,7 +24,8 @@ a teacher who set the show up, and on the night maybe a pupil or a parent who ha
 ## What it does
 
 - **Every song equally loud.** Each file is measured when you add it (EBU R128) and matched to −14 LUFS, without
-  ever pushing a peak over −1 dBTP. A limiter on the output catches the rest.
+  ever pushing its peak over −1 dBTP. A limiter on the output catches the rest. (Silent or very short sounds can't be
+  measured: you set those by ear.)
 - **GO is the spacebar.** Esc stops everything with a fade; Esc twice is Panic. A GO lock-out (0.3–10 s) stops a
   nervous double tap from skipping a cue.
 - **Cues that do things by themselves**: pre-wait, "next at end" or "next after n seconds", cues attached to a moment
@@ -87,12 +88,12 @@ The app tells you when a newer build is on GitHub (banner in Build, or Settings 
 | Key | What it does |
 |---|---|
 | Space (or Enter) | GO |
-| Esc · Esc Esc | Stop all (with a fade) · Panic (cut at once) |
+| Esc · Esc Esc | Stop all (with a fade) · Panic (cut at once). For cues and pads; background music has its own buttons |
 | F11 | Full screen (everywhere). Esc leaves it once nothing is playing |
 | S | Stop the cue that's playing |
 | U | Duck the playing cue (press again to bring it back) |
 | V | Release a vamp |
-| P | Pause / resume everything |
+| P | Pause / resume everything. GO while paused resumes and starts the next cue |
 | H | Preview the selected cue in the headphones |
 | Ctrl+K | Find a cue |
 | Ctrl+B | Big mode |

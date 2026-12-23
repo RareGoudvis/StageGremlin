@@ -20,7 +20,7 @@ import { previewStop, usePreview } from "./preview";
 import { decideStopKey } from "./decisions";
 import { escForFullScreen } from "./fullscreen";
 
-// Overlays that live in a component's own state (Run's search box, Dumbo's PIN prompt) report here.
+// Overlays that live in a component's own state (Run's search box, Dumbo's PIN prompt, Preflight's test tone) report here.
 const localOverlays = new Set<string>();
 export function setLocalOverlay(name: string, open: boolean) {
   if (open) localOverlays.add(name);

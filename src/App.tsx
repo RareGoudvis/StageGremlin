@@ -6,6 +6,7 @@ import { TopBar, OutputBanner } from "./components/TopBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { checkForUpdatesSoon } from "./lib/updates";
 import { ShowProgress } from "./components/ShowProgress";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ConfirmDialog, Toast } from "./components/Overlays";
 import { CueEditor } from "./components/editor/CueEditor";
 import { AddDialog, dropOnAddDialog } from "./components/build/AddDialog";
@@ -83,7 +84,7 @@ export default function App() {
         // Dumbo mode replaces everything (no top bar, no mode switch): see DumboView.tsx.
         <>
           <OutputBanner />
-          <DumboView />
+          <ErrorBoundary><DumboView /></ErrorBoundary>
         </>
       ) : (
         <>
@@ -92,10 +93,13 @@ export default function App() {
           <UpdateBanner />
           <ShowProgress />
           <main style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-            {mode === "build" && <BuildView />}
-            {mode === "preflight" && <PreflightView />}
-            {mode === "run" && <RunView />}
-            {mode === "background" && <BackgroundView />}
+            {/* `key`: another screen starts clean, also after a crash of the one before. */}
+            <ErrorBoundary key={mode}>
+              {mode === "build" && <BuildView />}
+              {mode === "preflight" && <PreflightView />}
+              {mode === "run" && <RunView />}
+              {mode === "background" && <BackgroundView />}
+            </ErrorBoundary>
           </main>
         </>
       )}
@@ -104,18 +108,20 @@ export default function App() {
           <span className="cond" style={{ fontSize: 32, fontWeight: 800, color: "#fff" }}>{t(buildTab === "pads" ? "drop.pads" : "drop.cues")}</span>
         </div>
       )}
-      <CueEditor />
-      {dialog?.kind === "add" && <AddDialog tab={dialog.tab} />}
-      <InRun area="main">{dialog?.kind === "swap" && <SwapDialog cueId={dialog.cueId} />}</InRun>
-      {dialog?.kind === "resume" && <ResumeDialog />}
-      {dialog?.kind === "print" && <PrintDialog />}
-      <InRun area="main">{dialog?.kind === "settings" && <SettingsDialog />}</InRun>
+      <ErrorBoundary onClose={useUi.getState().closeEditor}><CueEditor /></ErrorBoundary>
+      <ErrorBoundary onClose={useUi.getState().closeDialog}>
+        {dialog?.kind === "add" && <AddDialog tab={dialog.tab} />}
+        <InRun area="main">{dialog?.kind === "swap" && <SwapDialog cueId={dialog.cueId} />}</InRun>
+        {dialog?.kind === "resume" && <ResumeDialog />}
+        {dialog?.kind === "print" && <PrintDialog />}
+        <InRun area="main">{dialog?.kind === "settings" && <SettingsDialog />}</InRun>
+      </ErrorBoundary>
       <ContextMenuHost />
       <InRun area="list"><ConfirmDialog /></InRun>
       <Toast />
     </div>
     {/* Only visible when printing (Ctrl+P). */}
-    <PrintSheet />
+    <ErrorBoundary><PrintSheet /></ErrorBoundary>
     </>
   );
 }

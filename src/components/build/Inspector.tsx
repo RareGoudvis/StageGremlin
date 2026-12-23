@@ -195,7 +195,8 @@ function CueInspector({ cue, pad }: { cue: Cue; pad?: Pad }) {
   const tabs = pad ? TABS.filter((x) => x.id !== "notes") : TABS;
   const tab = tabs.some((x) => x.id === tabState) ? tabState : "basics";
 
-  useEffect(() => ensureWaveform(cue.id), [cue.id, cue.file]);
+  const showPath = useDoc((s) => s.path);
+  useEffect(() => ensureWaveform(cue.id), [cue.id, cue.file, showPath]);
 
   const set = (patch: Partial<Cue>, key?: string) => edit((s) => updateAnyCue(s, cue.id, patch), key ? { coalesce: `${cue.id}:${key}` } : undefined);
 

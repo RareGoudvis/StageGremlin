@@ -59,7 +59,8 @@ export const CueRow = memo(function CueRow({ cue, sectionId, selected, standby, 
     if (playing) return { text: tr("i.row.playing"), cls: "tag-ok", pulse: true };
     if (standby) return { text: tr("i.row.standby"), cls: "tag-ok" };
     if (cue.playCount !== 1) return { text: cue.playCount === 0 ? tr("i.row.loop") : `×${cue.playCount}`, cls: "tag-cy" };
-    if (cue.loudness && norm.peakLimited) return { text: tr("i.row.peakLimited", { db: fmtDb(norm.gainDb) }), cls: "tag-amb", title: tr("i.row.measured", { lufs: cue.loudness.lufs.toFixed(1) }) };
+    if (cue.loudness?.lufs != null && norm.peakLimited) return { text: tr("i.row.peakLimited", { db: fmtDb(norm.gainDb) }), cls: "tag-amb", title: tr("i.row.measured", { lufs: cue.loudness.lufs.toFixed(1) }) };
+    if (cue.loudness && cue.loudness.lufs == null) return { text: tr("i.row.byEar"), cls: "", title: tr("i.file.noLevel") };
     if (!cue.loudness) return { text: tr("i.row.notAnalysed"), cls: "tag-amb" };
     return null;
   }

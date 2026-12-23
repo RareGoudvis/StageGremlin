@@ -39,7 +39,8 @@ function Editor({ cue }: { cue: Cue }) {
   const preview = usePreview((s) => (s.cueId === cue.id && s.state?.playing ? s.state : null));
   const inHall = usePreviewInHall();
 
-  useEffect(() => ensureWaveform(cue.id), [cue.id, cue.file]);
+  const showPath = useDoc((s) => s.path);
+  useEffect(() => ensureWaveform(cue.id), [cue.id, cue.file, showPath]);
 
   const set = (patch: Partial<Cue>, key?: string) =>
     edit((s) => updateAnyCue(s, cue.id, patch), key ? { coalesce: `${cue.id}:${key}` } : undefined);
@@ -192,7 +193,7 @@ function Editor({ cue }: { cue: Cue }) {
             <div style={{ padding: 12, borderRadius: 10, background: "var(--p1)", border: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: 4 }}>
               <span className="mono" style={{ fontSize: 22, fontWeight: 600 }}>{fmtDb(norm.gainDb + cue.gainDb)}</span>
               <span style={{ fontSize: 12.5, color: "var(--dim)" }}>
-                {cue.loudness ? t("b.ed.match", { db: fmtDb(norm.gainDb), lufs: show.settings.targetLufs }) : t("b.ed.notAnalysed")}
+                {cue.loudness ? cue.loudness.lufs == null ? t("i.file.noLevel") : t("b.ed.match", { db: fmtDb(norm.gainDb), lufs: show.settings.targetLufs }) : t("b.ed.notAnalysed")}
                 {cue.gainDb !== 0 ? t("b.ed.plusYours", { db: fmtDb(cue.gainDb) }) : ""}
               </span>
             </div>

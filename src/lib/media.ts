@@ -9,7 +9,7 @@ import { useSettings } from "../settingsStore";
 import type { Cue } from "../types";
 import { allCues } from "../types";
 import { findAnyCue, updateAnyCue } from "./showOps";
-import { analyseCue } from "./fileActions";
+import { analyseCue, fileKey } from "./fileActions";
 import { absolutePath, basename, call, dirname, isAudioPath, pickAudioFiles } from "./tauri";
 import { filesSignature, runGate, type CheckState, type GateResult } from "./runGate";
 import { tr } from "../i18n";
@@ -17,6 +17,8 @@ import { tr } from "../i18n";
 interface MediaStore {
   /** cue id → true when its file is not on disk. */
   missing: Record<string, boolean>;
+  /** cue id → when its file was last changed, at the last check (0 = unknown). */
+  times: Record<string, number>;
   /**
    * Audio files seen in the show folder through media://changed (there is no "list folder"
    * command, so files that were already there before the app started only show up once used).
@@ -34,6 +36,7 @@ interface MediaStore {
 
 export const useMedia = create<MediaStore>((set) => ({
   missing: {},
+  times: {},
   seen: [],
   dumboBlocked: false,
   checkState: "idle",
@@ -61,26 +64,49 @@ export async function checkFiles() {
   const run = ++checking;
   const cues = cuesWithFiles();
   const path = useDoc.getState().path;
-  const signature = filesSignature(cues);
+  const paths = cues.map((c) => absolutePath(c.file, path));
+  const signature = signatureNow();
   useMedia.setState({ checkState: "checking", checkError: "" });
   try {
-    const exists = await call("file_exists", { paths: cues.map((c) => absolutePath(c.file, path)) });
+    const found = await call("file_times", { paths });
     if (run !== checking) return; // a newer check started meanwhile
-    if (!Array.isArray(exists) || exists.length !== cues.length) throw new Error("the file check returned an incomplete answer");
+    if (!Array.isArray(found) || found.length !== cues.length) throw new Error("the file check returned an incomplete answer");
     const missing: Record<string, boolean> = {};
+    const times: Record<string, number> = {};
     cues.forEach((c, i) => {
-      if (exists[i] !== true) missing[c.id] = true;
+      const t = found[i];
+      if (typeof t === "number") times[c.id] = t;
+      else missing[c.id] = true;
     });
-    useMedia.setState({ missing, checkState: "ok", checkedSignature: signature });
-    // Anything never analysed gets analysed now, so "not analysed" can't slip into Run.
-    const analysis = useDoc.getState().analysis;
-    for (const c of cues) if (!missing[c.id] && !c.loudness && !analysis[c.id]) void analyseCue(c.id);
+    useMedia.setState({ missing, times, checkState: "ok", checkedSignature: signature });
+    // Measure what was never measured, or was replaced since: a file with the same name can be a
+    // different (or broken) recording, and that must not slip into Run.
+    const { analysis, setAnalysis } = useDoc.getState();
+    cues.forEach((c, i) => {
+      if (missing[c.id]) return;
+      const st = analysis[c.id];
+      if (st?.state === "busy" || st?.state === "converting") return; // checked again when that is done
+      if (st && st.of === fileKey(paths[i], times[c.id])) return; // this very file already failed
+      if (!isMeasured(c, times[c.id])) void analyseCue(c.id, times[c.id]);
+      else if (st) setAnalysis(c.id, null); // that error was about another file
+    });
   } catch (e) {
     if (run !== checking) return;
     // A check that errors must never count as "all fine".
     useMedia.setState({ checkState: "failed", checkError: String(e) });
     console.warn("[cueplay] file_exists", e);
   }
+}
+
+/** Is this cue's measurement about the file that is on disk now? */
+function isMeasured(c: Cue, time: number): boolean {
+  return !!c.loudness && (time === 0 || c.loudness.fileMs === time);
+}
+
+/** Which files the show uses at this moment, as full paths. */
+function signatureNow(): string {
+  const path = useDoc.getState().path;
+  return filesSignature(cuesWithFiles().map((c) => ({ id: c.id, file: absolutePath(c.file, path) })));
 }
 
 /** The Run/Dumbo gate for the show as it is right now. */
@@ -91,10 +117,13 @@ export function currentGate(): GateResult {
   return runGate({
     checkState: m.checkState,
     checkError: m.checkError,
-    checkedCurrent: m.checkedSignature === filesSignature(cues),
+    checkedCurrent: m.checkedSignature === signatureNow(),
     missing: cues.filter((c) => m.missing[c.id]).map((c) => c.id),
     unreadable: cues.filter((c) => analysis[c.id]?.state === "error").map((c) => c.id),
-    analysing: cues.filter((c) => analysis[c.id]?.state === "busy").map((c) => c.id),
+    analysing: cues.filter((c) => {
+      const state = analysis[c.id]?.state;
+      return state === "busy" || state === "converting" || (!state && c.id in m.times && !isMeasured(c, m.times[c.id]));
+    }).map((c) => c.id),
   });
 }
 
@@ -207,22 +236,28 @@ export function enableDumbo(): boolean {
 /** Started once: re-check after the file list changes, the show is opened/saved, or the folder changes. */
 export function startMediaChecks() {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const fileKey = () => cuesWithFiles().map((c) => c.file).join("|");
-  let lastKey = "";
-  useDoc.subscribe((s, prev) => {
-    if (s.path !== prev.path) {
-      void watchShowFolder();
-      void checkFiles();
-      lastKey = fileKey();
-      return;
-    }
-    if (s.show === prev.show) return;
-    const key = fileKey();
-    if (key === lastKey) return;
-    lastKey = key;
+  const checkSoon = () => {
     clearTimeout(timer);
     timer = setTimeout(() => void checkFiles(), 400);
+  };
+  const usedFiles = () => cuesWithFiles().map((c) => c.file).join("|");
+  let lastKey = "";
+  useDoc.subscribe((s, prev) => {
+    if (s.path !== prev.path || s.session !== prev.session) {
+      void watchShowFolder();
+      void checkFiles();
+      lastKey = usedFiles();
+      return;
+    }
+    // The last measurement is done: look once more, in case a file changed while it was being read.
+    const busy = (a: typeof s.analysis) => Object.values(a).some((x) => x.state === "busy");
+    if (s.analysis !== prev.analysis && busy(prev.analysis) && !busy(s.analysis)) checkSoon();
+    if (s.show === prev.show) return;
+    const key = usedFiles();
+    if (key === lastKey) return;
+    lastKey = key;
+    checkSoon();
   });
-  lastKey = fileKey();
+  lastKey = usedFiles();
   void checkFiles();
 }

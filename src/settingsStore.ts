@@ -211,7 +211,9 @@ export const useSettings = create<SettingsStore>((set, get) => ({
     try {
       const all = await call("settings_get");
       const ui = (all.ui ?? {}) as Partial<UiSettings>;
-      set({ ui: { ...DEFAULTS, ...ui, keys: { ...(ui.keys ?? {}) }, audac: { ...AUDAC_DEFAULT, ...(ui.audac ?? {}) }, streambox: { ...DEFAULTS.streambox, ...(ui.streambox ?? {}) } }, loaded: true });
+      set({ ui: { ...DEFAULTS, ...ui, keys: { ...(ui.keys ?? {}) }, audac: { ...AUDAC_DEFAULT, ...(ui.audac ?? {}) }, streambox: { ...DEFAULTS.streambox, ...(ui.streambox ?? {}) },
+        // Dumbo mode is for one evening: the app never starts in it, or whoever opens it next is locked in.
+        dumbo: false }, loaded: true });
     } catch (e) {
       console.warn("[cueplay] settings_get", e);
       set({ loaded: true });

@@ -11,6 +11,7 @@ import { findAnyCue, updateAnyCue } from "../../lib/showOps";
 import { analyseCue } from "../../lib/fileActions";
 import { basename, call, dirname, isTauri, needsConversion, pickAudioFiles } from "../../lib/tauri";
 import { previewPlay, previewStop, usePreview, usePreviewInHall } from "../../lib/preview";
+import { flushShowToEngine } from "../../lib/engineSync";
 import { ytFetchOne } from "../../lib/youtube";
 import { hasTool, useTools } from "../../lib/tools";
 import { fmtDb, fmtTime } from "../../lib/format";
@@ -91,13 +92,15 @@ export function SwapDialog({ cueId }: { cueId: string }) {
     void previewPlay({ ...cue, ...swapped(cue, cand), id: `swap:${cueId}` }, 0);
   };
 
-  const confirm = () => {
+  const confirm = async () => {
     if (!cand) return;
     void previewStop();
     useDoc.getState().edit((s) => updateAnyCue(s, cueId, swapped(cue, cand)), { allowInRun: true });
     void analyseCue(cueId); // fetches the waveform for the new file
-    toast(t("r.swap.done", { cue: `${cue.number} ${cue.name}`, title: cand.title }));
     close();
+    // Only say it's done when the engine has it: from then on GO plays the new file.
+    const ok = (await flushShowToEngine()) || (await flushShowToEngine());
+    toast(ok ? t("r.swap.done", { cue: `${cue.number} ${cue.name}`, title: cand.title }) : t("r.act.notSynced"));
   };
 
   const norm = cand ? normGain(cand.loudness, settings) : null;
@@ -134,7 +137,9 @@ export function SwapDialog({ cueId }: { cueId: string }) {
           <div style={{ padding: 12, borderRadius: 10, background: "var(--p2)", display: "flex", flexDirection: "column", gap: 4 }}>
             <span style={{ fontSize: 15, fontWeight: 700 }}>{cand.title}</span>
             <span className="mono" style={{ fontSize: 12, color: "var(--dim)" }}>
-              {t("r.swap.playsAt", { len: fmtTime(cand.loudness.duration), lufs: cand.loudness.lufs.toFixed(1), gain: fmtDb(norm.gainDb) })}{norm.peakLimited ? t("r.swap.peakLimited") : ""}
+              {cand.loudness.lufs == null
+                ? `${fmtTime(cand.loudness.duration)} · ${t("i.file.noLevel")}`
+                : t("r.swap.playsAt", { len: fmtTime(cand.loudness.duration), lufs: cand.loudness.lufs.toFixed(1), gain: fmtDb(norm.gainDb) })}{norm.peakLimited ? t("r.swap.peakLimited") : ""}
             </span>
           </div>
         )}
@@ -144,7 +149,7 @@ export function SwapDialog({ cueId }: { cueId: string }) {
             style={{ height: 56, padding: "0 16px", background: previewing ? "var(--st)" : "var(--stbg)", border: "1px solid var(--st)", color: previewing ? "var(--bg)" : "var(--st)", fontWeight: 800 }}>
             {previewing ? t("insp.stopPreview") : t("r.swap.previewFirst")}
           </button>
-          <button className="b btn cond" disabled={!cand} onClick={confirm}
+          <button className="b btn cond" disabled={!cand} onClick={() => void confirm()}
             style={{ height: 56, justifyContent: "center", background: "var(--red)", color: "var(--onred)", fontSize: 20, fontWeight: 800, letterSpacing: ".04em" }}>
             {t("r.swap.confirm", { n: cue.number })}
           </button>
@@ -160,5 +165,6 @@ export function undoSwap(cueId: string) {
   if (!cue?.swappedFrom) return;
   useDoc.getState().edit((s) => updateAnyCue(s, cueId, { file: cue.swappedFrom!, swappedFrom: null, loudness: null }), { allowInRun: true });
   void analyseCue(cueId);
+  void flushShowToEngine();
   toast(tr("r.swap.undone", { n: cue.number, file: basename(cue.swappedFrom) }));
 }

@@ -171,7 +171,7 @@ const core = {
   "audac.others": "Other apps the MTX also answers", "audac.othersNone": "None seen yet.", "audac.ago": "ago", "audac.linesWord": "lines",
   "audac.othersNote": "By the name tag each app uses (Touch 2 shows up as \"web\"; every Touch 2 looks the same). Level-meter lines aren't listed.",
   "audac.othersNow": "Also on the MTX right now:", "audac.useMtxNames": "Use all the MTX's names",
-  "set.runPaused": "The show keeps playing · GO and Stop all are paused while Settings is open · Esc goes back",
+  "set.runPaused": "The show keeps playing · GO waits until Settings is closed · Esc goes back, Esc Esc is Panic",
   "set.showLocked": "Locked during the show. Go to Build to change the show's settings.",
   "set.dumboText": "Huge GO, what's playing, what's next, STOP ALL. Every other key does nothing. Leave by holding the corner button for 3 s, or with a PIN.",
   // Add window
@@ -349,7 +349,7 @@ const coreNl: Partial<Record<TKey, string>> = {
   "audac.others": "Andere apps die de MTX ook antwoordt", "audac.othersNone": "Nog geen gezien.", "audac.ago": "geleden", "audac.linesWord": "regels",
   "audac.othersNote": "Volgens het naamlabel dat elke app gebruikt (Touch 2 verschijnt als \"web\"; elke Touch 2 ziet er hetzelfde uit). Regels van de niveaumeters staan er niet bij.",
   "audac.othersNow": "Nu ook op de MTX:", "audac.useMtxNames": "Alle namen van de MTX gebruiken",
-  "set.runPaused": "De show speelt verder · GO en Alles stop werken niet zolang Instellingen open is · Esc gaat terug",
+  "set.runPaused": "De show speelt verder · GO werkt pas weer als Instellingen dicht is · Esc gaat terug, Esc Esc is Paniek",
   "set.showLocked": "Vergrendeld tijdens de show. Ga naar Bouwen om de instellingen van de show te wijzigen.",
   "set.dumboText": "Enorme GO, wat speelt, wat volgt, ALLES STOP. Alle andere toetsen doen niets. Verlaten door de hoekknop 3 s ingedrukt te houden, of met een pincode.",
   "add.title": "Toevoegen aan de show", "add.files": "Audiobestanden", "add.yt": "YouTube & lijsten", "add.pad": "Soundboard-pad", "add.section": "Deel",

@@ -6,9 +6,9 @@ import { useDoc } from "../store";
 import { useEngine } from "../engineStore";
 import { useUi } from "../uiStore";
 import type { Cue } from "../types";
-import { passLen } from "../types";
+import { goQueue, passLen } from "../types";
 import { fmtTime } from "../lib/format";
-import { cueRunLen } from "../lib/showMath";
+import { startEstimates } from "../lib/showMath";
 import logoPrint from "../assets/logo-print.png";
 import { useEscape } from "../hooks/useEscape";
 import { useT } from "../i18n";
@@ -48,17 +48,18 @@ export function PrintDialog() {
 }
 
 function followText(t: ReturnType<typeof useT>, c: Cue, next: Cue | undefined): string {
-  const n = next ? `${next.number}` : t("b.print.next");
+  if (!next || c.attach) return ""; // nothing follows the last cue, and an attached cue leads nowhere
+  const n = next.number;
   if (c.follow.kind === "afterEnd") return t("b.print.atEnd", { n });
   if (c.follow.kind === "afterStart") return t("b.print.after", { n, d: c.follow.delay });
   return "";
 }
 
-/** What starting this cue does to the others ("stops the others", …), with a leading space; empty when nothing. */
+/** What starting this cue does to the others ("stops the others", …); empty when nothing. */
 function exclusiveText(t: ReturnType<typeof useT>, c: Cue): string {
-  if (c.exclusive === "stop") return " " + t("b.print.exStop");
-  if (c.exclusive === "fade") return " " + t("b.print.exFade", { s: c.exclusiveSecs });
-  if (c.exclusive === "crossfade") return " " + t("b.print.exCrossfade", { s: c.exclusiveSecs });
+  if (c.exclusive === "stop") return t("b.print.exStop");
+  if (c.exclusive === "fade") return t("b.print.exFade", { s: c.exclusiveSecs });
+  if (c.exclusive === "crossfade") return t("b.print.exCrossfade", { s: c.exclusiveSecs });
   return "";
 }
 
@@ -66,14 +67,17 @@ export function PrintSheet() {
   const t = useT();
   const show = useDoc((s) => s.show);
   const plan = useEngine((s) => s.plan);
-  // Approximate start: the sum of the lengths before it (rehearsed times when adopted as the plan).
-  let clock = 0;
-  const queue = show.sections.flatMap((s) => s.cues.filter((c) => !c.attach));
-  const start = new Map<string, number>();
-  for (const c of queue) {
-    start.set(c.id, clock);
-    clock += plan?.[c.id] ?? cueRunLen(c);
-  }
+  const queue = goQueue(show);
+  const { starts, total } = startEstimates(show, plan);
+  const startText = (c: Cue) => {
+    const s = starts.get(c.id);
+    return s ? fmtTime(s.at) + (s.open ? "+" : "") : "";
+  };
+  // What follows is the next GO cue, like in the engine: never an attached one, and across sections.
+  const after = (c: Cue) => {
+    const i = queue.indexOf(c);
+    return i >= 0 ? queue[i + 1] : undefined;
+  };
 
   return (
     <div className="print-sheet">
@@ -82,7 +86,7 @@ export function PrintSheet() {
         <img src={logoPrint} alt="StageGremlin" style={{ height: "11mm", width: "auto" }} />
         <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
           <h1 style={{ margin: 0, fontSize: "18pt" }}>{show.name}</h1>
-          <span style={{ fontSize: "9pt" }}>{t("b.print.header", { n: queue.length, t: fmtTime(clock), date: new Date().toLocaleDateString("nl-BE") })}</span>
+          <span style={{ fontSize: "9pt" }}>{t("b.print.header", { n: queue.length, t: fmtTime(total), date: new Date().toLocaleDateString("nl-BE") })}</span>
         </div>
       </div>
       {show.sections.map((sec) => (
@@ -96,7 +100,7 @@ export function PrintSheet() {
               </tr>
             </thead>
             <tbody>
-              {sec.cues.map((c, i) => {
+              {sec.cues.map((c) => {
                 const len = passLen(c);
                 const reps = c.playCount === 0 ? " " + t("b.print.loop") : c.playCount > 1 ? ` ×${c.playCount}` : "";
                 return (
@@ -108,8 +112,8 @@ export function PrintSheet() {
                     <td>{c.notes.lx}</td>
                     <td>{c.notes.stage}</td>
                     <td style={{ textAlign: "right" }}>{len ? fmtTime(len) : "–"}{reps}</td>
-                    <td style={{ textAlign: "right" }}>{start.has(c.id) ? fmtTime(start.get(c.id)!) : ""}</td>
-                    <td>{followText(t, c, sec.cues[i + 1])}{exclusiveText(t, c)}</td>
+                    <td style={{ textAlign: "right" }}>{startText(c)}</td>
+                    <td>{[c.preWait > 0 ? t("b.print.wait", { s: c.preWait }) : "", followText(t, c, after(c)), exclusiveText(t, c)].filter(Boolean).join(" · ")}</td>
                   </tr>
                 );
               })}
@@ -117,6 +121,7 @@ export function PrintSheet() {
           </table>
         </section>
       ))}
+      <p style={{ fontSize: "8pt", margin: "8pt 0 0" }}>{t("b.print.estimate")}</p>
     </div>
   );
 }

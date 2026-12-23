@@ -269,6 +269,9 @@ export async function mockInvoke(cmd: string, args?: Record<string, unknown>): P
     case "file_exists":
       // Browser: picked files exist while the tab is open; demo paths exist unless they're in a "missing" folder.
       return ((args?.paths as string[]) ?? []).map((p) => (p.startsWith("browser:") ? !!fileFor(p) : !/[\\/]missing[\\/]/i.test(p)));
+    case "file_times":
+      // The browser doesn't know when a file changed: 0 = it exists.
+      return ((await mockInvoke("file_exists", args)) as boolean[]).map((ok) => (ok ? 0 : null));
     case "settings_get":
       try {
         return { ui: JSON.parse(localStorage.getItem("cueplay.settings") ?? "null") ?? undefined };

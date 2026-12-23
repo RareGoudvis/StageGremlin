@@ -3,13 +3,18 @@
 
 import { create } from "zustand";
 
+export type Answer = "confirm" | "other" | "cancel";
+
 export interface ConfirmRequest {
   title: string;
   body: string;
   confirmLabel: string;
-  cancelLabel?: string;
+  /** null = no cancel button (just telling something). */
+  cancelLabel?: string | null;
+  /** A third button, for the risky way out ("Don't save"). */
+  otherLabel?: string;
   danger?: boolean;
-  resolve: (ok: boolean) => void;
+  resolve: (a: Answer) => void;
 }
 
 /** Big dialogs; only one at a time. */
@@ -41,8 +46,8 @@ interface UiStore {
   binOpen: boolean;
   setBinOpen: (open: boolean) => void;
   showToast: (text: string) => void;
-  ask: (req: Omit<ConfirmRequest, "resolve">) => Promise<boolean>;
-  answer: (ok: boolean) => void;
+  choose: (req: Omit<ConfirmRequest, "resolve">) => Promise<Answer>;
+  answer: (a: Answer) => void;
   openEditor: (cueId: string) => void;
   closeEditor: () => void;
   openDialog: (d: Dialog) => void;
@@ -95,15 +100,15 @@ export const useUi = create<UiStore>((set, get) => ({
       if (get().toast?.id === id) set({ toast: null });
     }, 2600);
   },
-  ask: (req) =>
-    new Promise<boolean>((resolve) => {
-      get().confirm?.resolve(false); // only one dialog at a time
+  choose: (req) =>
+    new Promise<Answer>((resolve) => {
+      get().confirm?.resolve("cancel"); // only one dialog at a time
       set({ confirm: { ...req, resolve } });
     }),
-  answer: (ok) => {
+  answer: (a) => {
     const c = get().confirm;
     set({ confirm: null });
-    c?.resolve(ok);
+    c?.resolve(a);
   },
   openEditor: (editorCueId) => set({ editorCueId }),
   closeEditor: () => set({ editorCueId: null }),
@@ -121,4 +126,5 @@ export const useUi = create<UiStore>((set, get) => ({
 }));
 
 export const toast = (text: string) => useUi.getState().showToast(text);
-export const ask = (req: Omit<ConfirmRequest, "resolve">) => useUi.getState().ask(req);
+export const choose = (req: Omit<ConfirmRequest, "resolve">) => useUi.getState().choose(req);
+export const ask = async (req: Omit<ConfirmRequest, "resolve">) => (await choose(req)) === "confirm";

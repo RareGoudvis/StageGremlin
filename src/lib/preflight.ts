@@ -41,7 +41,9 @@ export function usePreflight(): { checks: Check[]; passed: number; allOk: boolea
   const cues = allCues(show);
   const missing = [...cues, ...show.pads.map((p) => p.cue)].filter((c) => missingMap[c.id]);
   const withPads = [...cues, ...show.pads.map((p) => p.cue)];
-  const busy = withPads.filter((c) => analysis[c.id]?.state === "busy").length;
+  const busy = withPads.filter((c) => analysis[c.id]?.state === "busy" || analysis[c.id]?.state === "converting").length;
+  // Silent, or too short for a loudness measurement: fine, but nobody matched their level.
+  const byEar = withPads.filter((c) => c.loudness && c.loudness.lufs == null);
   const failed = withPads.filter((c) => analysis[c.id]?.state === "error");
   const noLoudness = cues.filter((c) => !c.loudness && analysis[c.id]?.state !== "busy");
 
@@ -100,7 +102,7 @@ export function usePreflight(): { checks: Check[]; passed: number; allOk: boolea
     {
       key: "loudness", kind: "auto",
       title: busy ? (busy > 1 ? t("r.chk.analysingN", { n: busy }) : t("r.chk.analysing1")) : noLoudness.length ? (noLoudness.length > 1 ? t("r.chk.notAnalysedN", { n: noLoudness.length }) : t("r.chk.notAnalysed1")) : t("r.chk.loudnessOk"),
-      detail: noLoudness.length ? t("r.chk.notAnalysedD") : t("r.chk.loudnessOkD", { lufs: show.settings.targetLufs, peak: show.settings.peakCeilingDb }),
+      detail: noLoudness.length ? t("r.chk.notAnalysedD") : (byEar.length ? t("r.chk.byEar", { list: byEar.map((c) => `${c.number} ${c.name}`.trim()).join(", ") }) + " " : "") + t("r.chk.loudnessOkD", { lufs: show.settings.targetLufs, peak: show.settings.peakCeilingDb }),
       ok: busy === 0 && noLoudness.length === 0,
     },
     {

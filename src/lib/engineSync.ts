@@ -12,24 +12,45 @@ import { tellRescue } from "./bgRescue";
 
 const DEBOUNCE_MS = 150;
 let timer: ReturnType<typeof setTimeout> | undefined;
-let lastSent: unknown = null;
 
-async function send() {
-  clearTimeout(timer);
-  timer = undefined;
+/** The show and folder the engine told us it has. Only then is it "sent". */
+let known: { show: unknown; path: string | null } | null = null;
+let sending: Promise<boolean> | null = null;
+
+function upToDate(): boolean {
   const { show, path } = useDoc.getState();
-  if (show === lastSent) return;
-  lastSent = show;
+  return !!known && known.show === show && known.path === path;
+}
+
+async function send(): Promise<boolean> {
+  const { show, path } = useDoc.getState();
   try {
     await call("engine_set_show", { show, baseDir: dirname(path) });
+    known = { show, path };
+    return true;
   } catch (e) {
     useEngine.getState().setError(String(e));
+    return false;
   }
 }
 
-/** Send the show right now (e.g. before setting the playhead to a cue that just moved). */
-export function flushShowToEngine(): Promise<void> {
-  return send();
+/**
+ * Make sure the engine has the show as it is now (GO right after a swap must play the new file).
+ * False = it didn't take it; calling this again tries again.
+ */
+export async function flushShowToEngine(): Promise<boolean> {
+  clearTimeout(timer);
+  timer = undefined;
+  // One at a time, so an older version can never arrive last.
+  while (sending || !upToDate()) {
+    if (sending) {
+      await sending;
+      continue;
+    }
+    sending = send().finally(() => (sending = null));
+    if (!(await sending)) return false;
+  }
+  return true;
 }
 
 export function startEngineSync() {
@@ -37,9 +58,9 @@ export function startEngineSync() {
   useDoc.subscribe((s, prev) => {
     if (s.show === prev.show && s.path === prev.path) return;
     clearTimeout(timer);
-    timer = setTimeout(send, DEBOUNCE_MS);
+    timer = setTimeout(() => void flushShowToEngine(), DEBOUNCE_MS);
   });
-  void send();
+  void flushShowToEngine();
 
   const engine = useEngine.getState();
   void on("engine://state", (st) => engine.receive(st));

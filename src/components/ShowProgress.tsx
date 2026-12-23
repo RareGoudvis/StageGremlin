@@ -46,8 +46,8 @@ export function ShowProgress() {
           <span key={i} style={{ position: "absolute", top: 0, bottom: 0, left: `${x * 100}%`, width: 2, background: "var(--bg)" }} />
         ))}
       </div>
-      <span className="mono" style={{ fontSize: 11.5, color: "var(--dim)", whiteSpace: "nowrap" }}>
-        {fmtTime(done)} / {fmtTime(total)} · {fmtTime(total - done)} {t("top.left")}
+      <span className="mono" title={t("m.progress.hint")} style={{ fontSize: 11.5, color: "var(--dim)", whiteSpace: "nowrap" }}>
+        {fmtTime(done)} / ~{fmtTime(total)} · ~{fmtTime(total - done)} {t("top.left")}
       </span>
     </div>
   );

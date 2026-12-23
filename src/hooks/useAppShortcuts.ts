@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import { useDoc } from "../store";
 import { useUi } from "../uiStore";
 import { requestModeByKey } from "../lib/modeSwitch";
+import { isHeld } from "../lib/heldKeys";
 import { enterFullScreen } from "../lib/fullscreen";
 import { fileNew, fileOpen, fileSave, fileSaveAs } from "../lib/fileActions";
 import { isAction, useSettings, type Action } from "../settingsStore";
@@ -42,7 +43,8 @@ export function useAppShortcuts() {
       const hit = (a: Action, fn: () => unknown) => {
         if (!isAction(e, a)) return false;
         e.preventDefault();
-        void fn();
+        // Holding a key down is one press; only undo and redo go on.
+        if (!isHeld(e) || a === "undo" || a === "redo") void fn();
         return true;
       };
 

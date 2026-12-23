@@ -9,12 +9,13 @@ import { translate, type TKey, type TVars } from "../i18n";
 import { audac, useAudac } from "./audac";
 import { describeChange, guardRules, type GuardRule } from "./audacGroups";
 import { useScheduleRunning } from "./audacSchedule";
+import { withOwnZones } from "./scheduleOwners";
 
 /** Tell the core how each zone is protected, whenever Guard, Run or the running schedule changes (and after reconnecting). */
 export function useAudacGuardSync() {
   const guard = useSettings((s) => s.ui.audac.guard);
   const inRun = useDoc((s) => s.mode === "run");
-  const running = useScheduleRunning((s) => s.running);
+  const running = withOwnZones(useScheduleRunning((s) => s.running));
   const connected = useAudac()?.status === "connected";
   const rules = guardRules(guard ?? { zones: [], when: "off" }, inRun, running);
   const key = JSON.stringify(rules);
@@ -27,7 +28,7 @@ export function useAudacGuardSync() {
 export function useGuardRules(): GuardRule[] {
   const guard = useSettings((s) => s.ui.audac.guard);
   const inRun = useDoc((s) => s.mode === "run");
-  const running = useScheduleRunning((s) => s.running);
+  const running = withOwnZones(useScheduleRunning((s) => s.running));
   return guardRules(guard ?? { zones: [], when: "off" }, inRun, running);
 }
 

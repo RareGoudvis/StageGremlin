@@ -12,15 +12,22 @@ import App from "./App";
 import { tellCarriedOver } from "./lib/settingsTransfer";
 import { startEngineSync } from "./lib/engineSync";
 import { installEmergencyKeys } from "./lib/emergencyKeys";
+import { installHeldKeys } from "./lib/heldKeys";
+import { startCloseGuard } from "./lib/closeGuard";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { useSettings } from "./settingsStore";
 
 startEngineSync();
+startCloseGuard();
+installHeldKeys();
 // First keyboard listener of all: Stop all / Panic work even with a dialog open (see emergencyKeys.ts).
 installEmergencyKeys();
 void useSettings.getState().load().then(tellCarriedOver);
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <App />
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>
   </React.StrictMode>,
 );

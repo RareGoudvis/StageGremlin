@@ -16,9 +16,10 @@ Keep code plain, comment the *why*, prefer small files, explain trade-offs in pl
 crates/engine/      Rust: show model (.sg JSON; old .cueplay files still open), playback (kira), master limiter + meters, loudness analysis
   src/show.rs       Show / Section / Cue, normalisation maths, load/save (copies media into media/, backups/)
   src/player.rs     Engine: playhead, GO, pre-wait, follow triggers, attached cues, passes, vamp, under, stop/panic
+  src/loader.rs     Opens files on its own thread; writes short counted repeats out
   src/dsp.rs        Lookahead brickwall limiter on the master bus; publishes peak + gain reduction
   src/analysis.rs   EBU R128 loudness, true peak, LRA, waveform overview (symphonia + ebur128)
-  tests/engine.rs   Engine tests on kira's mock backend (no sound card needed)
+  tests/engine.rs   Engine tests on kira's mock backend (no sound card needed); release_review.rs: the Dec 2026 review
 src-tauri/          Tauri 2 shell: engine thread, commands, events, portable mode, keep-awake
 src/                React + TypeScript UI (Vite, Zustand). src/types.ts mirrors the Rust types
 docs/ipc.md         The UI ↔ core contract: every command and event
@@ -36,7 +37,12 @@ scripts/release.ps1 Local release: build portable zip + installer, publish a Git
 - Keep `src/types.ts` in sync with `crates/engine/src/show.rs` / `player.rs` (camelCase JSON, serde defaults
   on every field so old show files keep opening).
 - Loudness: target −14 LUFS, peak cap −1 dBTP (normalisation never pushes a true peak over it), master limiter
-  ceiling −1 dBTP. See `show::norm_gain`.
+  ceiling −1 dBFS (it works on samples, so a true peak between two samples can land a bit higher). See `show::norm_gain`.
+  Silent or < 0.4 s: `lufs` is None, gain 0 dB, set by ear.
+- A follow fires once and only when the show hasn't moved on since (`Engine::advance`, `follow_target`). End of show
+  (`playhead` None) stays the end. The browser engine (`webAudioEngine.ts`) follows the same rules: change both.
+- Anything that finishes late (save, measurement) checks it is still about the same show and file: `session` in the
+  store, `newest` in `fileActions.ts`. GO, pads and Skip to first wait for `flushShowToEngine`; Panic never waits.
 - Run mode is locked: no editing. Space = GO even when a button has focus; Esc = Stop all; Esc Esc = Panic.
 
 ## Audio paths (what the master limiter covers)
@@ -91,6 +97,8 @@ explorer /select, WebView2 data dir, yt-dlp/ffmpeg) compiles but is untested.
 - Background player recovery (`src-tauri/src/background/rescue.rs`): a player that crashes, stops answering for 10 s or
   loses its engine reopens and plays on by itself, at most 3 times in 10 minutes; the reason goes to a toast and to
   Settings › Schedule › What happened. Proven with YouTube; Spotify signed in is untested.
+- Closing with unsaved changes or in Run asks first (`close_guard.rs`, `closeGuard.ts`). Overlapping schedule times: the
+  latest start decides per zone, then the earlier one gets it back (`scheduleOwners.ts`).
 - Top bar: `useTopBarFold` measures the bar and folds parts away until everything fits. New item in the bar = check 1100 px at 130%.
 - Browser mode (no Tauri): real sound through Web Audio (`src/lib/webAudioEngine.ts`); YouTube/background simulated.
 
@@ -104,5 +112,5 @@ README.md is the public face (screenshots in docs/screenshots/, taken from brows
   output itself; src-tauri logs it and, as a safety net, rebuilds + restarts cues at their last positions if sound
   stalls. Kept as a safety net only; not something to test or build further (see Status).
 - Kira's streaming decoder buffers ~0.34 s ahead, so loop/vamp changes land that late. Fine for songs; very short
-  repeating jingles may play one pass too many. If that matters, play short multi-pass cues as static sounds.
-- "GO within 20 ms" needs pre-loading the standing-by cue (open the file and prime the decoder before GO).
+  repeating jingles may play one pass too many. Counted repeats of a pass under 5 s are written out in memory (exact).
+- The next cues' files are opened ahead of GO; "GO within 20 ms" was never measured on a real output.

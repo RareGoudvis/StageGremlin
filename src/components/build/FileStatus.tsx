@@ -58,10 +58,12 @@ export function FileStatus({ cue }: { cue: Cue }) {
       {cue.loudness && !bad && (
         <>
           <Fact label={t("i.file.length")}><span className="mono">{fmtTime(cue.loudness.duration)}</span></Fact>
-          <Fact label={t("i.file.loudness")}><span className="mono">{cue.loudness.lufs.toFixed(1)} LUFS</span></Fact>
-          <Fact label={t("i.file.peak")}><span className="mono">{cue.loudness.truePeakDb.toFixed(1)} dBTP</span></Fact>
+          <Fact label={t("i.file.loudness")}>
+            {cue.loudness.lufs == null ? <span style={{ color: "var(--ambtx)", lineHeight: 1.35 }}>{t("i.file.noLevel")}</span> : <span className="mono">{cue.loudness.lufs.toFixed(1)} LUFS</span>}
+          </Fact>
+          {cue.loudness.truePeakDb != null && <Fact label={t("i.file.peak")}><span className="mono">{cue.loudness.truePeakDb.toFixed(1)} dBTP</span></Fact>}
           <Fact label={t("i.file.gain")}>
-            <span className="mono" title={norm.peakLimited ? t("i.file.peakLimitedHint", { db: settings.peakCeilingDb }) : t("i.file.matchedHint", { lufs: settings.targetLufs })}>
+            <span className="mono" title={cue.loudness.lufs == null ? t("i.file.noLevel") : norm.peakLimited ? t("i.file.peakLimitedHint", { db: settings.peakCeilingDb }) : t("i.file.matchedHint", { lufs: settings.targetLufs })}>
               {fmtDb(norm.gainDb)}
             </span>
             {norm.peakLimited && <span className="tag tag-amb">{t("i.file.peakLimited")}</span>}
