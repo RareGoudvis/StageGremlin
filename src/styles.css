@@ -1,0 +1,213 @@
+/* Theme tokens ported from the "Cueplay — alternate take" mockup.
+   .th-oled = Run (black booth), .th-light = Build. The app root carries one of the two classes. */
+
+.th-oled {
+  --bg: #000000; --p1: #0A0A09; --p2: #121310; --p3: #1C1E19; --line: #262922;
+  --hl: #ECEDE4; --text: #ECEDE4; --dim: #A6A99C; --mute: #7C8074;
+  --acc: #C6F432; --gobg: #C6F432; --ongo: #1A2300;
+  --amb: #FFB224; --ambbg: #2A1E05; --ambtx: #FFD68A; --onamb: #2A1A00;
+  --red: #FF5C4D; --redbg: #2E0B08; --redtx: #FF8A7E; --onred: #2A0703;
+  --cy: #3DD6EC; --cybg: #061B1F; --cyline: #135A66; --cytx: #BDF3FB; --cydim: #8FC9D2; --cybtn: #0F3238; --oncy: #04262B;
+  --lx: #C9A2FF; --lxbg: #1C1229; --st: #7FB2FF; --stbg: #0E1A2C;
+  --deckA: #B48EEB; --deckAbg: #1E1530; --deckB: #3DD6EC; --deckBbg: #061B1F; --ondeck: #0C0D0B;
+  --st-play: #5BD16A; --st-pause: #FF6B5E; --st-idle: #7FB2FF;
+  --scrim: rgba(0, 0, 0, .8); --wave: #3A3E33;
+  /* Text on a cue's own colour swatch (cue colours are all light pastels). */
+  --oncue: #0C0D0B;
+  color-scheme: dark;
+}
+
+.th-light {
+  --bg: #F4F3EE; --p1: #FFFFFF; --p2: #ECEBE4; --p3: #E1E0D7; --line: #D2D1C7;
+  --hl: #17180F; --text: #17180F; --dim: #55574D; --mute: #64665B;
+  --acc: #3F6600; --gobg: #B8EA2A; --ongo: #172000;
+  --amb: #8A5200; --ambbg: #FFEDC7; --ambtx: #5A3600; --onamb: #FFFFFF;
+  --red: #C8261A; --redbg: #FDE3E0; --redtx: #9E1B12; --onred: #FFFFFF;
+  --cy: #0B7C8C; --cybg: #E3F6F8; --cyline: #9AD8E0; --cytx: #08505A; --cydim: #2C6E78; --cybtn: #C9EEF2; --oncy: #FFFFFF;
+  --lx: #6B3FA8; --lxbg: #F1E8FD; --st: #1F5BB5; --stbg: #E6EFFC;
+  --deckA: #6B3FA8; --deckAbg: #F1E8FD; --deckB: #0B7C8C; --deckBbg: #E3F6F8; --ondeck: #FFFFFF;
+  --st-play: #2E7D32; --st-pause: #C8261A; --st-idle: #1F5BB5;
+  --scrim: rgba(23, 24, 15, .45); --wave: #C4C3B8;
+  --oncue: #0C0D0B;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { background: #000; overflow: hidden; }
+
+.app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+  font-size: 14px;
+  position: relative;
+  overflow: clip; /* not hidden: that can still be scrolled by code, and then the top bar is gone */
+  user-select: none;
+}
+
+/* ---- typography helpers ---- */
+.k { font-stretch: 75%; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 11px; color: var(--mute); }
+.mono { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.cond { font-stretch: 75%; }
+.clamp1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dim { color: var(--dim); }
+.mute { color: var(--mute); }
+
+/* ---- buttons ---- */
+.b {
+  cursor: pointer; font-family: inherit; border: 0; color: var(--text); background: var(--p3);
+  transition: filter .12s, transform .06s, background-color .12s;
+}
+.b:hover { filter: brightness(1.08); }
+.th-light .b:hover { filter: brightness(.96); }
+.b:active { transform: scale(.98); }
+.b:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.b:disabled { opacity: .45; cursor: default; filter: none; transform: none; }
+
+.btn { height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.btn-go { background: var(--gobg); color: var(--ongo); font-weight: 800; }
+.btn-danger { background: var(--redbg); color: var(--redtx); border: 1px solid var(--red); font-weight: 700; }
+.btn-ghost { background: transparent; color: var(--dim); }
+.btn-icon { width: 32px; padding: 0; justify-content: center; }
+
+/* A chip is a toggle button. Pressed = inverted (hl background, bg text): always a
+   different colour from its label in both themes. (The mockup had a pressed chip where
+   background and text used the same token; never set both to the same variable.) */
+.chip { height: 30px; padding: 0 10px; border-radius: 7px; font-size: 12.5px; font-weight: 700; background: var(--p3); color: var(--text); white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--hl); color: var(--bg); }
+/* A group of chips (one choice of several) is one joined, segmented control: a soft track with
+   the chosen option raised. `.chips-fill` stretches it to the full width with equal segments. */
+.chips { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--p2); flex-wrap: wrap; max-width: 100%; }
+.chips > .chip { background: transparent; height: 28px; border-radius: 7px; color: var(--dim); }
+.chips > .chip:hover { color: var(--text); }
+.chips > .chip:is([aria-pressed="true"], [aria-selected="true"]) { background: var(--hl); color: var(--bg); }
+.chips-fill { display: flex; width: 100%; flex-wrap: nowrap; }
+.chips-fill > .chip { flex: 1 1 0; min-width: 0; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- inputs ---- */
+.input, .select, .textarea {
+  font: inherit; font-size: 13.5px; color: var(--text); background: var(--p2);
+  border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; height: 32px; min-width: 0;
+  user-select: text;
+}
+.textarea { height: auto; padding: 6px 10px; resize: vertical; line-height: 1.35; }
+.input:focus, .select:focus, .textarea:focus { outline: 2px solid var(--acc); outline-offset: -1px; }
+.input.mono { font-size: 13px; }
+input[type=range] { accent-color: var(--acc); width: 100%; margin: 0; }
+input[type=checkbox] { accent-color: var(--acc); width: 18px; height: 18px; margin: 0; }
+
+.scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+/* Settings: left menu items */
+.set-nav { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 1px; min-height: 42px; padding: 6px 12px; border-radius: 9px; background: transparent; color: var(--text); text-align: left; border: 1px solid transparent; }
+.set-nav > span { max-width: 100%; }
+.set-nav:hover { background: var(--p3); filter: none; }
+.th-light .set-nav:hover { filter: none; }
+.set-nav[aria-selected="true"] { background: var(--p1); border-color: var(--line); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+
+/* A titled block in the inspector: a line above each, except directly under the tabs. */
+.group { padding-top: 12px; border-top: 1px solid var(--line); }
+.group:first-child { padding-top: 0; border-top: 0; }
+
+/* Output and calibration blocks: compact beside the Preflight list; in Settings they look like the
+   other cards there (components/settings/common.tsx, Card). */
+.audio-card { padding: 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--p1); display: flex; flex-direction: column; gap: 8px; }
+.set-page .audio-card { padding: 18px 22px; border-radius: 14px; gap: 10px; }
+.set-page .audio-card > .k { font-size: 16px; font-stretch: 100%; letter-spacing: 0; text-transform: none; color: var(--text); }
+
+/* small tags in cue rows */
+.tag { font-size: 10.5px; font-weight: 800; letter-spacing: .06em; padding: 2px 6px; border-radius: 5px; white-space: nowrap; background: var(--p3); color: var(--dim); }
+.tag-amb { background: var(--ambbg); color: var(--ambtx); }
+.tag-cy { background: var(--cybg); color: var(--cy); border: 1px solid var(--cyline); }
+.tag-lx { background: var(--lxbg); color: var(--lx); }
+.tag-red { background: var(--redbg); color: var(--redtx); }
+.tag-ok { background: var(--p3); color: var(--acc); }
+
+/* modal */
+.scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 60; display: flex; justify-content: center; align-items: flex-start; padding: 110px 24px; }
+.dialog { width: 100%; max-width: 520px; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 40px rgba(0, 0, 0, .35); }
+
+.toast { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--hl); color: var(--bg); padding: 12px 18px; border-radius: 10px; font-size: 14px; font-weight: 600; z-index: 90; max-width: 80%; }
+
+/* GO lock-out bar (components/run/GoLock.tsx): full width → nothing. */
+@keyframes golock { from { width: 100%; } to { width: 0%; } }
+
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.pulse { animation: pulse 1.2s ease-in-out infinite; }
+
+/* Red night mode: everything goes through a red multiply layer (keeps night vision in a dark hall). */
+.red-mode::after { content: ""; position: absolute; inset: 0; background: #FF0000; mix-blend-mode: multiply; pointer-events: none; z-index: 95; }
+
+/* Cue sheet: hidden on screen, the only thing printed. */
+.print-sheet { display: none; }
+@media print {
+  html, body, #root { height: auto; overflow: visible; background: #fff; }
+  .app { display: none !important; }
+  .print-sheet { display: block; color: #000; background: #fff; font-family: 'Archivo Variable', Arial, sans-serif; }
+  .print-sheet th { font-size: 8pt; text-transform: uppercase; letter-spacing: .06em; padding: 2pt 3pt 2pt 0; }
+  .print-sheet td { padding: 3pt 4pt 3pt 0; }
+}
+
+/* ---- Top bar: fold up step by step when its contents don't fit ----
+   useTopBarFold.ts measures the bar and turns on steps 1, 2, 3… until everything fits, whatever is
+   in it (song title, AUDAC button) and whatever the UI size.
+   Order: least needed first. Everything hidden keeps its meaning in a tooltip or an icon.
+   (!important: some of these elements set display inline, which would otherwise win.) */
+.topbar > * { flex-shrink: 0; } /* fold, never squash */
+.topbar svg { flex: none; }
+.topbar[data-fold~="1"] :is(.tb-logo-text, .tb-settings-label) { display: none !important; }
+.topbar[data-fold~="2"] :is(.tb-clock, .tb-mode-num) { display: none !important; }
+.topbar[data-fold~="3"] :is(.tb-bg-label, .tb-master-label) { display: none !important; }
+.topbar[data-fold~="4"] .tb-output-name { display: none !important; }
+.topbar[data-fold~="5"] .tb-mode-label-bg { display: none !important; }
+.topbar[data-fold~="6"] { gap: 8px !important; --meter-w: 80px; }
+.topbar[data-fold~="7"] .tb-file { max-width: 200px !important; } /* the show's name gives way late */
+.topbar[data-fold~="8"] .tb-file { max-width: 150px !important; }
+.topbar[data-fold~="8"] nav button { padding: 0 9px !important; }
+/* Last resort (a small window at the largest UI size): the numbers go, the bars stay. */
+.topbar[data-fold~="9"] :is(.tb-meter-text, .tb-master-text, .tb-full) { display: none !important; }
+.topbar[data-fold~="9"] .tb-file { max-width: 115px !important; }
+.topbar[data-fold~="9"] nav button { padding: 0 5px !important; }
+
+/* Run, up next: a row's buttons only on the row in question, so the names have the room. */
+.row-do { display: none; align-items: center; gap: 10px; flex: none; }
+.upnext:is(:hover, [data-on]) .row-do { display: flex; }
+/* A narrow list (small screen, large UI size): four buttons would push the name out. So pointing shows nothing,
+   and the picked row gets its buttons on a line of their own. Standby has only two: they fit a while longer. */
+.row-do { flex-wrap: wrap; } /* the very narrowest: a second line rather than a button half gone */
+.upnext-list { container-type: inline-size; }
+@container (max-width: 700px) {
+  .upnext:hover:not([data-on]) .row-do { display: none; }
+  .upnext[data-on]:not([data-standby]) { flex-wrap: wrap; }
+  .upnext[data-on]:not([data-standby]) .row-do { flex-basis: 100%; justify-content: flex-end; }
+}
+@container (max-width: 520px) {
+  /* Every pixel for the name: the green line already says which one is on standby. */
+  .upnext-state { display: none; }
+  .upnext-no { width: 30px !important; }
+  .upnext-name { font-size: 17px !important; }
+  .upnext[data-standby] { flex-wrap: wrap; }
+  .upnext[data-standby] .row-do { flex-basis: 100%; justify-content: flex-end; }
+}
+[data-mode="run"] .k { font-size: 12.5px; }
+/* Little height (small screen, large UI size): what plays now gets tighter, so what's next stays in sight. */
+.run-mid { container: run-mid / size; }
+@container run-mid (max-height: 540px) {
+  .np { padding: 8px 14px !important; gap: 6px !important; }
+  .np-no { font-size: 24px !important; }
+  .np-name { font-size: 30px !important; }
+  .np-clock { font-size: 44px !important; }
+  .np-notes[data-empty] { display: none !important; }
+  .np .paused-text { font-size: 24px !important; padding: 8px 16px !important; }
+  .np-note { font-size: 15px !important; -webkit-line-clamp: 2 !important; }
+}
+
+/* Run: dialogs open inside an area of the show screen (see RunDialogHost.tsx), not over GO/STOP/PANIC. */
+.run-host { position: absolute; inset: 0; pointer-events: none; }
+.run-host > * { pointer-events: auto; }
+.run-host .scrim { position: absolute; inset: 0; padding: 16px; border-radius: 12px; overflow: auto; align-items: flex-start; z-index: 60; }
+.run-host .scrim > * { max-width: 100%; max-height: 100%; overflow: auto; box-sizing: border-box; }

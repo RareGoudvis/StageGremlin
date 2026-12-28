@@ -1,0 +1,8 @@
+{
+  "bundle": {
+    "resources": {
+      "../tools/bin/*": "bin/",
+      "../tools/extensions/": "extensions/"
+    }
+  }
+}

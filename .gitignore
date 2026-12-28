@@ -1,0 +1,13 @@
+node_modules/
+dist/
+target/
+*.cueplay.tmp
+.DS_Store
+src-tauri/gen/
+data/
+preview-dist/
+tools/
+release-out/
+.env.local
+*.local
+__pycache__/
